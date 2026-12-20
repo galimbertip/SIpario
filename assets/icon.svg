@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- GPverse · Sipario: tendaggio sfaccettato (stile gemme GPverse Engine) che si apre sul palco -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2150"/><stop offset="1" stop-color="#0e0b1e"/></linearGradient>
+    <radialGradient id="luce" cx=".5" cy=".85" r=".55"><stop offset="0" stop-color="#fff0bf" stop-opacity=".95"/><stop offset="1" stop-color="#fff0bf" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <!-- palco illuminato -->
+  <ellipse cx="64" cy="92" rx="34" ry="20" fill="url(#luce)"/>
+  <polygon points="22,96 106,96 114,106 14,106" fill="#7a5bd8" stroke="#120c26" stroke-width="2.5" stroke-linejoin="round"/>
+  <g stroke="#120c26" stroke-width="2.5" stroke-linejoin="round">
+    <!-- mantovana -->
+    <polygon points="14,14 114,14 114,26 98,30 81,26 64,30 47,26 30,30 14,26" fill="#f0b030"/>
+    <!-- tenda sinistra -->
+    <polygon points="14,26 30,30 47,26 52,62 40,96 14,96" fill="#c0303f"/>
+    <polygon points="30,30 47,26 52,62 40,96 30,96" fill="#8c1f2e"/>
+    <!-- tenda destra -->
+    <polygon points="114,26 98,30 81,26 76,62 88,96 114,96" fill="#c0303f"/>
+    <polygon points="98,30 81,26 76,62 88,96 98,96" fill="#8c1f2e"/>
+  </g>
+  <!-- cordoni -->
+  <circle cx="44" cy="64" r="4" fill="#ffd36e" stroke="#120c26" stroke-width="2"/>
+  <circle cx="84" cy="64" r="4" fill="#ffd36e" stroke="#120c26" stroke-width="2"/>
+  <circle cx="22" cy="20" r="3" fill="#fff"/>
+  <text x="64" y="123" text-anchor="middle" font-family="system-ui,Segoe UI,Arial" font-size="12" font-weight="800" fill="#f0b030" letter-spacing="1">GPverse</text>
+</svg>

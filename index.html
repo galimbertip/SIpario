@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!--
+  GPverse — Sipario
+  ideata e firmata da Paolo Galimberti · teatro: copione di regia, prova a voci, pianta del palco
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0d16">
+<meta name="author" content="GPverse — Paolo Galimberti">
+<meta name="generator" content="GPverse Sipario">
+<title>Sipario · GPverse</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="firmaKo" class="firma-ko" hidden>Firma GPverse alterata o mancante</div>
+<header class="top">
+  <img src="assets/icon.svg" alt="GPverse">
+  <h1>Sipario<small id="sottotitolo">GPverse</small></h1>
+  <div class="spazio"></div>
+  <button id="annulla" class="btn-annulla" type="button" hidden title="Annulla l'ultima modifica (Ctrl+Z)">↶</button>
+  <span id="rete" class="stato-rete" title="Connessione"></span>
+  <button id="io" class="chip-io" type="button">—</button>
+  <button id="versione" class="badge" type="button">V.</button>
+</header>
+<div id="provaBar" class="prova-bar off"></div>
+<main id="vista"></main>
+<button id="fabMic" class="fab mic" type="button" hidden title="Detta un appunto">🎙</button>
+<button id="fab" class="fab" type="button" hidden>✎ Appunto</button>
+<nav class="schede" id="schede"></nav>
+<div id="toast" class="toast"></div>
+<script>
+  // aggiornamenti sempre freschi (vedi sw.js)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
