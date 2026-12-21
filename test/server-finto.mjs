@@ -9,7 +9,7 @@ const fetchVero = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const u = new URL(url); if (u.hostname !== 'api.github.com') return fetchVero(url, init);
   const m = init.method || 'GET';
-  if (u.pathname.endsWith('/commits')) return Response.json(commits.slice().reverse().slice(0, 50));
+  if (u.pathname.endsWith('/commits')) return Response.json(commits.filter((c) => c.path === u.searchParams.get('path')).reverse().slice(0, 50));
   const path = decodeURIComponent(u.pathname.split('/contents/')[1]);
   const ref = u.searchParams.get('ref');
   if (m === 'GET') {
@@ -22,7 +22,7 @@ globalThis.fetch = async (url, init = {}) => {
   const b = JSON.parse(init.body); const cur = files.get(path);
   if ((b.sha || null) !== (cur?.sha || null)) return new Response('{}', { status: 409 });
   const f = { sha: 'blob' + (++n), content: b.content }; files.set(path, f);
-  commits.push({ sha: 'c0ffee' + n.toString(16).padStart(4, '0'), commit: { message: b.message, committer: { date: new Date().toISOString() } }, snap: new Map(files) });
+  commits.push({ path, sha: 'c0ffee' + n.toString(16).padStart(4, '0'), commit: { message: b.message, committer: { date: new Date().toISOString() } }, snap: new Map(files) });
   return Response.json({ content: { sha: f.sha } });
 };
 const env = { KV, GITHUB_TOKEN: 't', GITHUB_OWNER: 'o', GITHUB_REPO: 'r', ADMIN_UTENTE: 'paolo', ADMIN_CHIAVE: 'segreta', ORIGINI: 'http://localhost:8765' };

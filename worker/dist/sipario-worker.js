@@ -7,6 +7,40 @@ var RUOLI = {
   attore: { nome: "Attore", desc: "Copione, prova a voci, le sue note e proposte" },
   lettore: { nome: "Sola lettura", desc: "Legge soltanto" }
 };
+var RUOLI_COPIONE = ["regia", "tecnico", "attore", "lettore"];
+var RUOLI_GLOBALI = {
+  admin: { nome: "Admin", desc: "Accessi, tutti i copioni, approva i copioni nuovi" },
+  regia: { nome: "Regia della compagnia", desc: "Vede e gestisce tutti i copioni, approva i copioni nuovi" },
+  membro: { nome: "Membro", desc: "Vede i copioni in cui \xE8 invitato, con il ruolo che ha l\xEC" }
+};
+var ruoloGlobale = (r) => r === "admin" || r === "regia" ? r : "membro";
+var istituzionale = (r) => r === "admin" || r === "regia";
+function ruoloNelCopione(io, voce) {
+  if (!io || !voce) return null;
+  const g = ruoloGlobale(io.ruolo);
+  if (g === "admin") return "admin";
+  if (g === "regia") return "regia";
+  if (voce.creatore === io.utente) return "regia";
+  if (voce.stato !== "attivo") return null;
+  const m = voce.membri?.[io.utente];
+  return m && RUOLI_COPIONE.includes(m.ruolo) ? m.ruolo : null;
+}
+var gestisceCopione = (io, voce) => ["admin", "regia"].includes(ruoloNelCopione(io, voce));
+var VISIBILITA = {
+  tutti: { nome: "Tutti", icona: "\u{1F465}", desc: "la vede tutta la compagnia di questo copione" },
+  regia: { nome: "Solo regia", icona: "\u{1F3AC}", desc: "la vedono la regia e chi l'ha scritta" },
+  privata: { nome: "Solo io", icona: "\u{1F512}", desc: "la vedi solo tu" }
+};
+function vedeNota(n, io) {
+  if (!n.vis || n.vis === "tutti" || !io) return true;
+  const mia = n.chiId ? n.chiId === io.uid : n.chi === io.nome;
+  if (mia) return true;
+  return n.vis === "regia" && (io.ruolo === "admin" || io.ruolo === "regia");
+}
+function filtraPer(doc, io) {
+  if (!doc?.note?.some((n) => n.vis && n.vis !== "tutti")) return doc;
+  return { ...doc, note: doc.note.filter((n) => vedeNota(n, io)) };
+}
 var TIPI_NOTA = {
   regia: { nome: "Regia", icona: "\u{1F3AC}" },
   movimento: { nome: "Movimento", icona: "\u{1F463}" },
@@ -112,8 +146,12 @@ var OPS_PROPONIBILI = [
   "pers.dividi",
   "nota.aggiungi"
 ];
-function puo(ruolo, op, doc, utente) {
-  if (op.op === "copione.importa") return ruolo === "admin";
+function puo(ruolo, op, doc, utente, uid) {
+  if ((op.op === "nota.modifica" || op.op === "nota.elimina") && uid !== void 0) {
+    const n2 = doc.note.find((x) => x.id === op.id);
+    if (n2 && !vedeNota(n2, { uid, nome: utente, ruolo })) return false;
+  }
+  if (op.op === "copione.importa") return ruolo === "admin" || ruolo === "regia";
   if (ruolo === "admin" || ruolo === "regia") return true;
   if (op.op.startsWith("pianta.") || op.op === "palco.modifica") return ruolo === "tecnico";
   if (op.op === "proposta.nuova") return ruolo !== "lettore";
@@ -125,7 +163,7 @@ function puo(ruolo, op, doc, utente) {
   const consentiti = NOTE_PER_RUOLO[ruolo] || [];
   if (op.op === "nota.aggiungi") return consentiti.includes(op.tipo);
   const n = doc.note.find((x) => x.id === op.id);
-  return !!n && n.chi === utente && consentiti.includes(n.tipo);
+  return !!n && (n.chiId && uid !== void 0 ? n.chiId === uid : n.chi === utente) && consentiti.includes(n.tipo);
 }
 var OPS = {
   // --- info generali
@@ -307,10 +345,15 @@ var OPS = {
     const testo = String(o.testo || "").trim();
     if (!testo) throw new ErroreOp("La nota \xE8 vuota");
     const n = { id: nuovoId(doc, "n", o), blocco: o.blocco, tipo: o.tipo, testo, chi: ctx.utente, ts: ctx.ora, prova: doc.provaCorrente };
+    if (ctx.uid) n.chiId = ctx.uid;
+    if (o.vis && o.vis !== "tutti") {
+      if (!VISIBILITA[o.vis]) throw new ErroreOp("Visibilit\xE0 non valida");
+      n.vis = o.vis;
+    }
     if (o.pianta) n.pianta = o.pianta;
     doc.note.push(n);
     o._id = n.id;
-    return `Nota ${TIPI_NOTA[o.tipo].nome.toLowerCase()} su \xAB${corto(blocco(doc, o.blocco).testo || blocco(doc, o.blocco).titolo, 30)}\xBB: ${corto(testo, 60)}`;
+    return `Nota ${TIPI_NOTA[o.tipo].nome.toLowerCase()} su \xAB${corto(blocco(doc, o.blocco).testo || blocco(doc, o.blocco).titolo, 30)}\xBB: ${testoNota(n)}`;
   },
   "nota.modifica"(doc, o) {
     const n = doc.note.find((x) => x.id === o.id);
@@ -318,13 +361,18 @@ var OPS = {
     if (o.testo !== void 0) n.testo = String(o.testo);
     if (o.tipo !== void 0 && TIPI_NOTA[o.tipo]) n.tipo = o.tipo;
     if (o.risolta !== void 0) n.risolta = !!o.risolta;
-    return `Modificata nota: ${corto(n.testo, 60)}`;
+    if (o.vis !== void 0) {
+      if (!VISIBILITA[o.vis]) throw new ErroreOp("Visibilit\xE0 non valida");
+      if (o.vis === "tutti") delete n.vis;
+      else n.vis = o.vis;
+    }
+    return `Modificata nota: ${testoNota(n)}`;
   },
   "nota.elimina"(doc, o) {
     const n = doc.note.find((x) => x.id === o.id);
     if (!n) throw new ErroreOp("Nota non trovata", 404);
     doc.note = doc.note.filter((x) => x.id !== o.id);
-    return `Eliminata nota: ${corto(n.testo, 60)}`;
+    return `Eliminata nota: ${testoNota(n)}`;
   },
   // --- prove
   "prova.nuova"(doc, o, ctx) {
@@ -569,6 +617,9 @@ var OPS = {
   }
 };
 var OPERAZIONI = Object.keys(OPS);
+function testoNota(n) {
+  return !n.vis || n.vis === "tutti" ? corto(n.testo, 60) : `(${VISIBILITA[n.vis].nome.toLowerCase()})`;
+}
 function canonico(v) {
   if (v === void 0) return "null";
   if (v === null || typeof v !== "object") return JSON.stringify(v);
@@ -600,7 +651,7 @@ function applicaDentro(docIn, ops, ctx) {
   for (const o of [].concat(ops)) {
     const fn = OPS[o?.op];
     if (!fn) throw new ErroreOp("Operazione sconosciuta: " + o?.op);
-    if (!puo(ctx.ruolo, o, doc, ctx.utente)) throw new ErroreOp("Il tuo ruolo non permette questa modifica", 403);
+    if (!puo(ctx.ruolo, o, doc, ctx.utente, ctx.uid)) throw new ErroreOp("Il tuo ruolo non permette questa modifica", 403);
     const desc = fn(doc, o, ctx);
     const voce = { id: nuovoId(doc, "r"), ts: ctx.ora, chi: ctx.utente, prova: doc.provaCorrente, op: o.op, desc, blocco: o.id || o.blocco || o._id || null };
     doc.registro.push(voce);
@@ -611,7 +662,7 @@ function applicaDentro(docIn, ops, ctx) {
 }
 
 // js/versione.js
-var VERSIONE = "V.0.1.0";
+var VERSIONE = "V.0.2.0";
 
 // worker/src/index.js
 var FIRMA = "GPverse \u2014 Paolo Galimberti \xB7 Sipario";
@@ -668,30 +719,74 @@ async function gh(env, metodo, percorso, corpo, accept) {
   });
   return r;
 }
-var percorsoFile = (env) => `/contents/${(env.PERCORSO || "copione.json").split("/").map(encodeURIComponent).join("/")}`;
 var ramo = (env) => env.GITHUB_BRANCH || "main";
-async function leggiCopione(env, rif) {
+var enc_ = (p) => p.split("/").map(encodeURIComponent).join("/");
+var fileCopione = (id) => `copioni/${id}.json`;
+var idValido = (id) => /^c[a-z0-9]{4,20}$/.test(String(id || ""));
+async function leggiJson(env, percorso, rif) {
   const ref = rif && /^[0-9a-f]{7,40}$/i.test(rif) ? rif : ramo(env);
-  const r = await gh(env, "GET", `${percorsoFile(env)}?ref=${ref}`);
-  if (r.status === 404) return { doc: nuovoCopione("Nuovo copione"), sha: null };
+  const r = await gh(env, "GET", `/contents/${enc_(percorso)}?ref=${ref}`);
+  if (r.status === 404) return { dati: null, sha: null };
   if (!r.ok) throw new Http(502, `GitHub non risponde (${r.status}): controlla token e repo dati`);
   const meta = await r.json();
   let testo;
   if (meta.content && meta.encoding === "base64") testo = b64dec(meta.content);
   else {
-    const r2 = await gh(env, "GET", `${percorsoFile(env)}?ref=${ref}`, null, "application/vnd.github.raw+json");
-    if (!r2.ok) throw new Http(502, "GitHub: lettura del copione fallita");
+    const r2 = await gh(env, "GET", `/contents/${enc_(percorso)}?ref=${ref}`, null, "application/vnd.github.raw+json");
+    if (!r2.ok) throw new Http(502, "GitHub: lettura fallita");
     testo = await r2.text();
   }
-  return { doc: normalizza(JSON.parse(testo)), sha: meta.sha };
+  return { dati: JSON.parse(testo), sha: meta.sha };
 }
-async function scriviCopione(env, doc, sha, messaggio, autore) {
-  const corpo = { message: messaggio, content: b64enc(JSON.stringify(doc, null, 1)), branch: ramo(env), committer: { name: `Sipario (${autore})`, email: "sipario@gpverse.local" } };
+async function scriviJson(env, percorso, dati, sha, messaggio, autore) {
+  const corpo = { message: messaggio, content: b64enc(JSON.stringify(dati, null, 1)), branch: ramo(env), committer: { name: `Sipario (${autore})`, email: "sipario@gpverse.local" } };
   if (sha) corpo.sha = sha;
-  const r = await gh(env, "PUT", percorsoFile(env), corpo);
+  const r = await gh(env, "PUT", `/contents/${enc_(percorso)}`, corpo);
   if (r.status === 409 || r.status === 422) return null;
   if (!r.ok) throw new Http(502, `GitHub: salvataggio fallito (${r.status})`);
   return (await r.json()).content.sha;
+}
+async function leggiIndice(env) {
+  const { dati, sha } = await leggiJson(env, "indice.json");
+  return { indice: dati && Array.isArray(dati.copioni) ? dati : { copioni: [] }, sha };
+}
+async function cambiaIndice(env, io, messaggio, fn) {
+  for (let t = 0; t < 4; t++) {
+    const { indice: indice2, sha } = await leggiIndice(env);
+    const out = await fn(indice2);
+    const ok = await scriviJson(env, "indice.json", indice2, sha, `${io.nome}: ${messaggio}`.slice(0, 200), io.utente);
+    if (ok) return out;
+  }
+  throw new Http(503, "Troppi salvataggi contemporanei, riprova");
+}
+async function accessoCopione(env, io, id) {
+  if (!idValido(id)) throw new Http(400, "Copione non indicato");
+  const { indice: indice2 } = await leggiIndice(env);
+  const voce = indice2.copioni.find((c) => c.id === id);
+  if (!voce) throw new Http(404, "Copione non trovato (forse \xE8 stato eliminato)");
+  const ruolo = ruoloNelCopione(io, voce);
+  if (!ruolo) throw new Http(403, "Non fai parte di questo copione");
+  return { voce, ruolo, pers: voce.membri?.[io.utente]?.pers || [] };
+}
+var ioNelCopione = (io, a) => ({ uid: io.utente, nome: io.nome || io.utente, ruolo: a.ruolo });
+async function leggiCopione(env, id, rif) {
+  const { dati, sha } = await leggiJson(env, fileCopione(id), rif);
+  return { doc: normalizza(dati || nuovoCopione("Nuovo copione")), sha };
+}
+function voceVista(io, v) {
+  const ruolo = ruoloNelCopione(io, v), gestisce = gestisceCopione(io, v);
+  return {
+    id: v.id,
+    titolo: v.titolo,
+    stato: v.stato,
+    creatore: v.creatore,
+    creato: v.creato,
+    ruolo,
+    pers: v.membri?.[io.utente]?.pers || [],
+    nMembri: Object.keys(v.membri || {}).length,
+    gestisce,
+    ...gestisce ? { membri: v.membri || {} } : {}
+  };
 }
 async function chiSei(req, env) {
   const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -700,10 +795,13 @@ async function chiSei(req, env) {
   if (!s) throw new Http(401, "Sessione scaduta o revocata: chiedi di nuovo l'accesso");
   const u = await env.KV.get("ut:" + s.utente, "json");
   if (!u || u.revocato) throw new Http(401, "Accesso revocato");
-  return { utente: s.utente, nome: u.nome, ruolo: u.ruolo, pers: u.pers || [] };
+  return { utente: s.utente, nome: u.nome, ruolo: ruoloGlobale(u.ruolo) };
 }
 var soloAdmin = (io) => {
   if (io.ruolo !== "admin") throw new Http(403, "Solo l'admin pu\xF2 farlo");
+};
+var soloIstituzionale = (io) => {
+  if (!istituzionale(io.ruolo)) throw new Http(403, "Solo admin e regia della compagnia possono farlo");
 };
 async function creaSessione(env, utente) {
   const token = hexb(rnd(32));
@@ -721,8 +819,18 @@ async function limite(env, chiave, max, finestra) {
   if (n >= max) throw new Http(429, "Troppe richieste, riprova pi\xF9 tardi");
   await env.KV.put(k, String(n + 1), { expirationTtl: finestra });
 }
+async function tuttiGliUtenti(env) {
+  const l = await env.KV.list({ prefix: "ut:" });
+  const out = [];
+  for (const k of l.keys) {
+    const u = await env.KV.get(k.name, "json");
+    if (u) out.push(u);
+  }
+  return out.sort((a, b) => (a.nome || "").localeCompare(b.nome || ""));
+}
+var parametro = (req, k) => new URL(req.url).searchParams.get(k);
 var ROTTE = {
-  "GET /api/info": async (req, env) => ({ app: "Sipario", versione: VERSIONE, firma: FIRMA, ruoli: RUOLI, configurato: !!(env.GITHUB_TOKEN && env.GITHUB_REPO && env.KV) }),
+  "GET /api/info": async (req, env) => ({ app: "Sipario", versione: VERSIONE, firma: FIRMA, ruoli: RUOLI, ruoliGlobali: RUOLI_GLOBALI, multicopione: true, configurato: !!(env.GITHUB_TOKEN && env.GITHUB_REPO && env.KV) }),
   // 1) chi vuole entrare chiede l'accesso
   "POST /api/accesso/richiesta": async (req, env, corpo) => {
     await limite(env, "rich:" + (req.headers.get("CF-Connecting-IP") || "x"), 10, 3600);
@@ -734,15 +842,13 @@ var ROTTE = {
       await env.KV.put("ut:" + utente, JSON.stringify({ ...esiste || {}, utente, nome, ruolo: "admin", revocato: false, creato: esiste?.creato || ora() }));
       return { approvato: true, token: await creaSessione(env, utente), utente, nome, ruolo: "admin" };
     }
-    if (esiste && !esiste.revocato && esiste.nome && nome.toLowerCase() !== esiste.nome.toLowerCase()) {
-    }
     let codice;
     for (let i = 0; i < 5; i++) {
       codice = codice6();
       if (!await env.KV.get("cod:" + codice)) break;
     }
     const id = hexb(rnd(12)), segreto = hexb(rnd(24));
-    const r = { id, segretoH: await sha256(segreto), codice, utente, nome, ts: ora(), stato: "attesa", ruoloPrima: esiste?.ruolo || null };
+    const r = { id, segretoH: await sha256(segreto), codice, utente, nome, ts: ora(), stato: "attesa", ruoloPrima: esiste ? ruoloGlobale(esiste.ruolo) : null };
     await env.KV.put("rich:" + id, JSON.stringify(r), { expirationTtl: DURATA_RICHIESTA });
     await env.KV.put("cod:" + codice, id, { expirationTtl: DURATA_RICHIESTA });
     return { id, segreto, codice, scade: DURATA_RICHIESTA };
@@ -759,7 +865,7 @@ var ROTTE = {
     await env.KV.delete("rich:" + r.id);
     await env.KV.delete("cod:" + r.codice);
     const u = await env.KV.get("ut:" + r.utente, "json");
-    return { stato: "approvata", token: await creaSessione(env, r.utente), utente: r.utente, nome: u.nome, ruolo: u.ruolo, pers: u.pers || [] };
+    return { stato: "approvata", token: await creaSessione(env, r.utente), utente: r.utente, nome: u.nome, ruolo: ruoloGlobale(u.ruolo) };
   },
   "GET /api/io": async (req, env) => chiSei(req, env),
   "POST /api/esci": async (req, env) => {
@@ -767,7 +873,20 @@ var ROTTE = {
     if (t) await env.KV.delete("sess:" + await sha256(t));
     return { ok: true };
   },
-  // 3) pannello admin
+  // preferenze personali dell'account (voci della Prova, ecc.): ti seguono su ogni dispositivo
+  "GET /api/preferenze": async (req, env) => {
+    const io = await chiSei(req, env);
+    return await env.KV.get("pref:" + io.utente, "json") || { ts: null, dati: {} };
+  },
+  "POST /api/preferenze": async (req, env, c) => {
+    const io = await chiSei(req, env);
+    const t = JSON.stringify(c.dati || {});
+    if (t.length > 4e4) throw new Http(413, "Preferenze troppo grandi");
+    const v = { ts: ora(), dati: JSON.parse(t) };
+    await env.KV.put("pref:" + io.utente, JSON.stringify(v));
+    return { ts: v.ts };
+  },
+  // 3) pannello admin: richieste e account (il ruolo qui è quello di compagnia)
   "GET /api/admin/richieste": async (req, env) => {
     soloAdmin(await chiSei(req, env));
     const l = await env.KV.list({ prefix: "rich:" });
@@ -779,17 +898,26 @@ var ROTTE = {
     return out.sort((a, b) => a.ts.localeCompare(b.ts));
   },
   "POST /api/admin/approva": async (req, env, c) => {
-    soloAdmin(await chiSei(req, env));
-    if (!RUOLI[c.ruolo]) throw new Http(400, "Ruolo non valido");
+    const io = await chiSei(req, env);
+    soloAdmin(io);
+    const ruolo = c.ruolo || "membro";
+    if (!RUOLI_GLOBALI[ruolo]) throw new Http(400, "Ruolo non valido");
     const id = await env.KV.get("cod:" + String(c.codice || "").trim());
     const r = id && await env.KV.get("rich:" + id, "json");
     if (!r || r.stato !== "attesa") throw new Http(404, "Codice non trovato o scaduto");
     const u = await env.KV.get("ut:" + r.utente, "json") || { utente: r.utente, creato: ora() };
-    Object.assign(u, { nome: r.nome, ruolo: c.ruolo, pers: Array.isArray(c.pers) ? c.pers.slice(0, 10) : u.pers || [], revocato: false, approvatoDa: "admin", approvato: ora() });
+    Object.assign(u, { nome: r.nome, ruolo, revocato: false, approvatoDa: io.utente, approvato: ora() });
+    delete u.pers;
     await env.KV.put("ut:" + r.utente, JSON.stringify(u));
+    if (c.copione && RUOLI_COPIONE.includes(c.ruoloCopione)) {
+      await cambiaIndice(env, io, `invitato ${u.nome}`, (ind) => {
+        const v = ind.copioni.find((x) => x.id === c.copione);
+        if (v) (v.membri ||= {})[u.utente] = { ruolo: c.ruoloCopione, pers: [] };
+      });
+    }
     r.stato = "approvata";
     await env.KV.put("rich:" + id, JSON.stringify(r), { expirationTtl: DURATA_RICHIESTA });
-    return { ok: true, utente: u.utente, nome: u.nome, ruolo: u.ruolo };
+    return { ok: true, utente: u.utente, nome: u.nome, ruolo };
   },
   "POST /api/admin/rifiuta": async (req, env, c) => {
     soloAdmin(await chiSei(req, env));
@@ -803,13 +931,16 @@ var ROTTE = {
   },
   "GET /api/admin/utenti": async (req, env) => {
     soloAdmin(await chiSei(req, env));
-    const l = await env.KV.list({ prefix: "ut:" });
-    const out = [];
-    for (const k of l.keys) {
-      const u = await env.KV.get(k.name, "json");
-      if (u) out.push({ utente: u.utente, nome: u.nome, ruolo: u.ruolo, pers: u.pers || [], revocato: !!u.revocato, ultimoAccesso: u.ultimoAccesso || null, dispositivi: (u.sessioni || []).length });
-    }
-    return out.sort((a, b) => a.nome.localeCompare(b.nome));
+    const { indice: indice2 } = await leggiIndice(env);
+    return (await tuttiGliUtenti(env)).map((u) => ({
+      utente: u.utente,
+      nome: u.nome,
+      ruolo: ruoloGlobale(u.ruolo),
+      revocato: !!u.revocato,
+      ultimoAccesso: u.ultimoAccesso || null,
+      dispositivi: (u.sessioni || []).length,
+      copioni: indice2.copioni.filter((v) => v.membri?.[u.utente] || v.creatore === u.utente).map((v) => ({ id: v.id, titolo: v.titolo, ruolo: v.membri?.[u.utente]?.ruolo || "regia" }))
+    }));
   },
   "POST /api/admin/utente": async (req, env, c) => {
     const io = await chiSei(req, env);
@@ -818,10 +949,9 @@ var ROTTE = {
     if (!u) throw new Http(404, "Utente non trovato");
     if (u.utente === io.utente && (c.revoca || c.ruolo && c.ruolo !== "admin")) throw new Http(400, "Non puoi togliere l'accesso a te stesso");
     if (c.ruolo) {
-      if (!RUOLI[c.ruolo]) throw new Http(400, "Ruolo non valido");
+      if (!RUOLI_GLOBALI[c.ruolo]) throw new Http(400, "Ruolo non valido");
       u.ruolo = c.ruolo;
     }
-    if (Array.isArray(c.pers)) u.pers = c.pers.slice(0, 10);
     if (c.nome) u.nome = pulisci(c.nome);
     if (c.revoca) {
       u.revocato = true;
@@ -831,66 +961,161 @@ var ROTTE = {
     await env.KV.put("ut:" + u.utente, JSON.stringify(u));
     return { ok: true };
   },
-  // 4) il copione
+  // 4) i copioni
+  "GET /api/copioni": async (req, env) => {
+    const io = await chiSei(req, env);
+    const { indice: indice2 } = await leggiIndice(env);
+    return { io, copioni: indice2.copioni.filter((v) => ruoloNelCopione(io, v)).map((v) => voceVista(io, v)) };
+  },
+  "POST /api/copioni/nuovo": async (req, env, c) => {
+    const io = await chiSei(req, env);
+    await limite(env, "nuovo:" + io.utente, 20, 3600);
+    const titolo = pulisci(c.titolo, 120) || "Nuovo copione";
+    const id = "c" + hexb(rnd(5));
+    const doc = normalizza(c.copione ? { ...c.copione } : nuovoCopione(titolo));
+    if (!c.copione) doc.titolo = titolo;
+    const sha = await scriviJson(env, fileCopione(id), doc, null, `${io.nome}: creato il copione \xAB${titolo}\xBB`, io.utente);
+    if (!sha) throw new Http(409, "Riprova");
+    const voce = { id, titolo: doc.titolo || titolo, creatore: io.utente, creato: ora(), stato: istituzionale(io.ruolo) ? "attivo" : "attesa", membri: {} };
+    await cambiaIndice(env, io, `nuovo copione \xAB${voce.titolo}\xBB`, (ind) => {
+      ind.copioni.push(voce);
+    });
+    return voceVista(io, voce);
+  },
+  // la regia della compagnia approva (o rifiuta) un copione creato da chi non è istituzionale
+  "POST /api/copioni/approva": async (req, env, c) => {
+    const io = await chiSei(req, env);
+    soloIstituzionale(io);
+    return cambiaIndice(env, io, `${c.si === false ? "rifiutato" : "approvato"} un copione`, (ind) => {
+      const v = ind.copioni.find((x) => x.id === c.copione);
+      if (!v) throw new Http(404, "Copione non trovato");
+      if (c.si === false) {
+        ind.copioni = ind.copioni.filter((x) => x !== v);
+        return { ok: true, rimosso: true };
+      }
+      v.stato = "attivo";
+      v.approvatoDa = io.utente;
+      v.approvato = ora();
+      return voceVista(io, v);
+    });
+  },
+  // invita / cambia ruolo / personaggi / togli (ruolo null) una persona in un copione
+  "POST /api/copioni/membro": async (req, env, c) => {
+    const io = await chiSei(req, env);
+    const chi = nomeUtente(c.utente);
+    const u = chi && await env.KV.get("ut:" + chi, "json");
+    if (!u) throw new Http(404, "Persona non trovata");
+    if (c.ruolo && !RUOLI_COPIONE.includes(c.ruolo)) throw new Http(400, "Ruolo non valido");
+    return cambiaIndice(env, io, `${c.ruolo ? "ruolo di " + u.nome : "tolto " + u.nome} in un copione`, (ind) => {
+      const v = ind.copioni.find((x) => x.id === c.copione);
+      if (!v) throw new Http(404, "Copione non trovato");
+      if (!gestisceCopione(io, v)) throw new Http(403, "Solo la regia di questo copione gestisce la compagnia");
+      v.membri ||= {};
+      if (!c.ruolo) delete v.membri[chi];
+      else v.membri[chi] = { ruolo: c.ruolo, pers: Array.isArray(c.pers) ? c.pers.map(String).slice(0, 10) : v.membri[chi]?.pers || [] };
+      return voceVista(io, v);
+    });
+  },
+  "POST /api/copioni/modifica": async (req, env, c) => {
+    const io = await chiSei(req, env);
+    return cambiaIndice(env, io, c.elimina ? "tolto un copione dall'elenco" : "rinominato un copione", (ind) => {
+      const v = ind.copioni.find((x) => x.id === c.copione);
+      if (!v) throw new Http(404, "Copione non trovato");
+      if (c.elimina) {
+        soloIstituzionale(io);
+        ind.copioni = ind.copioni.filter((x) => x !== v);
+        return { ok: true };
+      }
+      if (!gestisceCopione(io, v)) throw new Http(403, "Solo la regia di questo copione");
+      if (c.titolo) v.titolo = pulisci(c.titolo, 120);
+      return voceVista(io, v);
+    });
+  },
+  // persone che si possono invitare (per chi gestisce almeno un copione)
+  "GET /api/persone": async (req, env) => {
+    const io = await chiSei(req, env);
+    if (!istituzionale(io.ruolo)) {
+      const { indice: indice2 } = await leggiIndice(env);
+      if (!indice2.copioni.some((v) => gestisceCopione(io, v))) throw new Http(403, "Non gestisci nessun copione");
+    }
+    return (await tuttiGliUtenti(env)).filter((u) => !u.revocato).map((u) => ({ utente: u.utente, nome: u.nome, ruolo: ruoloGlobale(u.ruolo) }));
+  },
+  // 5) un copione: lettura, operazioni, storico
   "GET /api/copione": async (req, env) => {
-    await chiSei(req, env);
-    return leggiCopione(env, new URL(req.url).searchParams.get("rif"));
+    const io = await chiSei(req, env);
+    const a = await accessoCopione(env, io, parametro(req, "c"));
+    const { doc, sha } = await leggiCopione(env, a.voce.id, parametro(req, "rif"));
+    return { doc: filtraPer(doc, ioNelCopione(io, a)), sha, io: { ruolo: a.ruolo, pers: a.pers }, copione: voceVista(io, a.voce) };
   },
   "GET /api/versione": async (req, env) => {
-    await chiSei(req, env);
-    const r = await gh(env, "GET", `${percorsoFile(env)}?ref=${ramo(env)}`);
-    if (r.status === 404) return { sha: null };
+    const io = await chiSei(req, env);
+    const a = await accessoCopione(env, io, parametro(req, "c"));
+    const r = await gh(env, "GET", `/contents/${enc_(fileCopione(a.voce.id))}?ref=${ramo(env)}`);
+    if (r.status === 404) return { sha: null, ruolo: a.ruolo };
     if (!r.ok) throw new Http(502, "GitHub non risponde");
-    return { sha: (await r.json()).sha };
+    return { sha: (await r.json()).sha, ruolo: a.ruolo };
   },
   "POST /api/op": async (req, env, c) => {
     const io = await chiSei(req, env);
+    const a = await accessoCopione(env, io, c.c);
     const ops = Array.isArray(c.ops) ? c.ops : [];
     if (!ops.length || ops.length > 200) throw new Http(400, "Nessuna operazione (o troppe)");
+    const ioC = ioNelCopione(io, a);
     for (let tentativo = 0; tentativo < 4; tentativo++) {
-      const { doc, sha } = await leggiCopione(env);
-      const ctx = { utente: io.nome || io.utente, ruolo: io.ruolo, ora: ora() };
+      const { doc, sha } = await leggiCopione(env, a.voce.id);
+      const ctx = { utente: ioC.nome, uid: io.utente, ruolo: a.ruolo, ora: ora() };
       const ris = applica(doc, ops.map((o) => ({ ...o })), ctx);
+      if (ops.some((o) => o.op === "copione.importa")) {
+        const nascoste = doc.note.filter((n) => !vedeNota(n, ioC));
+        const ids = new Set(ris.doc.blocchi.map((b) => b.id)), ci = new Set(ris.doc.note.map((n) => n.id));
+        for (const n of nascoste) if (ids.has(n.blocco) && !ci.has(n.id)) ris.doc.note.push(n);
+      }
       const msg = `${ctx.utente}: ${ris.voci[0].desc}${ris.voci.length > 1 ? ` (+${ris.voci.length - 1})` : ""}`.slice(0, 200);
-      const nuovo = await scriviCopione(env, ris.doc, sha, msg, io.utente);
-      if (nuovo) return { shaPrima: sha, sha: nuovo, ctx, voci: ris.voci, ids: ris.ops.map((o) => o._id || null) };
+      const nuovo = await scriviJson(env, fileCopione(a.voce.id), ris.doc, sha, msg, io.utente);
+      if (nuovo) {
+        const t = ris.doc.produzione?.titolo || ris.doc.titolo;
+        if (t && t !== a.voce.titolo) await cambiaIndice(env, io, "titolo aggiornato", (ind) => {
+          const v = ind.copioni.find((x) => x.id === a.voce.id);
+          if (v) v.titolo = t;
+        }).catch(() => {
+        });
+        return { shaPrima: sha, sha: nuovo, ctx, voci: ris.voci, ids: ris.ops.map((o) => o._id || null) };
+      }
     }
     throw new Http(503, "Troppi salvataggi contemporanei, riprova");
   },
-  // immagini (locandina, foto del palco): nel repo dati, cartella assets/
+  // immagini (locandina, foto del palco): nel repo dati, cartella assets/<copione>/
   "POST /api/asset": async (req, env, c) => {
     const io = await chiSei(req, env);
-    if (!["admin", "regia"].includes(io.ruolo)) throw new Http(403, "Solo admin e regia caricano immagini");
+    const a = await accessoCopione(env, io, c.c);
+    if (!["admin", "regia"].includes(a.ruolo)) throw new Http(403, "Solo la regia carica immagini");
     const nome = String(c.nome || "").replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 80);
     if (!/\.(jpe?g|png|webp)$/i.test(nome)) throw new Http(400, "Formato immagine non valido");
     const dati = String(c.base64 || "");
     if (dati.length > 38e5) throw new Http(413, "Immagine troppo grande (max ~2,8 MB)");
-    const p = `/contents/assets/${nome}`;
+    const p = `/contents/assets/${a.voce.id}/${nome}`;
     const vecchio = await gh(env, "GET", `${p}?ref=${ramo(env)}`);
     const corpo = { message: `${io.nome}: caricata immagine ${nome}`, content: dati, branch: ramo(env), committer: { name: `Sipario (${io.utente})`, email: "sipario@gpverse.local" } };
     if (vecchio.ok) corpo.sha = (await vecchio.json()).sha;
     const r = await gh(env, "PUT", p, corpo);
     if (!r.ok) throw new Http(502, `GitHub: caricamento fallito (${r.status})`);
-    return { percorso: "assets/" + nome };
+    return { percorso: `assets/${a.voce.id}/${nome}` };
   },
   "GET /api/asset": async (req, env) => {
-    await chiSei(req, env);
-    const nome = String(new URL(req.url).searchParams.get("nome") || "").replace(/^assets\//, "").replace(/[^a-zA-Z0-9._-]/g, "");
-    const r = await gh(env, "GET", `/contents/assets/${nome}?ref=${ramo(env)}`, null, "application/vnd.github.raw+json");
+    const io = await chiSei(req, env);
+    const m = String(parametro(req, "nome") || "").match(/^assets\/(c[a-z0-9]{4,20})\/([a-zA-Z0-9._-]+)$/);
+    if (!m) throw new Http(404, "Immagine non trovata");
+    await accessoCopione(env, io, m[1]);
+    const r = await gh(env, "GET", `/contents/assets/${m[1]}/${m[2]}?ref=${ramo(env)}`, null, "application/vnd.github.raw+json");
     if (!r.ok) throw new Http(404, "Immagine non trovata");
-    const tipo = /\.png$/i.test(nome) ? "image/png" : /\.webp$/i.test(nome) ? "image/webp" : "image/jpeg";
+    const tipo = /\.png$/i.test(m[2]) ? "image/png" : /\.webp$/i.test(m[2]) ? "image/webp" : "image/jpeg";
     return { __binario: await r.arrayBuffer(), tipo };
   },
   "GET /api/storico": async (req, env) => {
-    await chiSei(req, env);
-    const r = await gh(env, "GET", `/commits?path=${encodeURIComponent(env.PERCORSO || "copione.json")}&sha=${ramo(env)}&per_page=50`);
-    if (!r.ok) throw new Http(502, "GitHub non risponde");
-    return (await r.json()).map((c) => ({ commit: c.sha, quando: c.commit.committer.date, messaggio: c.commit.message }));
-  },
-  "GET /api/storico/pagina": async (req, env) => {
-    await chiSei(req, env);
-    const pg = Math.max(1, Math.min(50, Number(new URL(req.url).searchParams.get("n")) || 1));
-    const r = await gh(env, "GET", `/commits?path=${encodeURIComponent(env.PERCORSO || "copione.json")}&sha=${ramo(env)}&per_page=50&page=${pg}`);
+    const io = await chiSei(req, env);
+    const a = await accessoCopione(env, io, parametro(req, "c"));
+    const pg = Math.max(1, Math.min(50, Number(parametro(req, "n")) || 1));
+    const r = await gh(env, "GET", `/commits?path=${encodeURIComponent(fileCopione(a.voce.id))}&sha=${ramo(env)}&per_page=50&page=${pg}`);
     if (!r.ok) throw new Http(502, "GitHub non risponde");
     return (await r.json()).map((c) => ({ commit: c.sha, quando: c.commit.committer.date, messaggio: c.commit.message }));
   }

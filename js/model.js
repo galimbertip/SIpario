@@ -7,6 +7,7 @@
 
 export const SCHEMA = 1;
 
+// ruolo NEL COPIONE (ognuno può averne uno diverso in ogni copione)
 export const RUOLI = {
   admin:   { nome: 'Admin',        desc: 'Tutto, compresi gli accessi' },
   regia:   { nome: 'Regia',        desc: 'Modifica copione, ruoli, prove e note' },
@@ -14,6 +15,50 @@ export const RUOLI = {
   attore:  { nome: 'Attore',       desc: 'Copione, prova a voci, le sue note e proposte' },
   lettore: { nome: 'Sola lettura', desc: 'Legge soltanto' },
 };
+export const RUOLI_COPIONE = ['regia', 'tecnico', 'attore', 'lettore']; // quelli che si assegnano dentro un copione
+
+// ruolo dell'ACCOUNT, per tutta la compagnia. Admin e Regia sono "istituzionali": vedono e gestiscono tutti i copioni
+export const RUOLI_GLOBALI = {
+  admin:  { nome: 'Admin',                desc: 'Accessi, tutti i copioni, approva i copioni nuovi' },
+  regia:  { nome: 'Regia della compagnia', desc: 'Vede e gestisce tutti i copioni, approva i copioni nuovi' },
+  membro: { nome: 'Membro',               desc: 'Vede i copioni in cui è invitato, con il ruolo che ha lì' },
+};
+export const ruoloGlobale = (r) => (r === 'admin' || r === 'regia' ? r : 'membro');
+export const istituzionale = (r) => r === 'admin' || r === 'regia';
+
+// ruolo di un account in un copione (voce dell'indice: { creatore, stato, membri: { utente: { ruolo, pers } } })
+// null = non lo vede. Un copione "in attesa" lo vedono solo chi l'ha creato e i ruoli istituzionali.
+export function ruoloNelCopione(io, voce) {
+  if (!io || !voce) return null;
+  const g = ruoloGlobale(io.ruolo);
+  if (g === 'admin') return 'admin';
+  if (g === 'regia') return 'regia';
+  if (voce.creatore === io.utente) return 'regia';
+  if (voce.stato !== 'attivo') return null;
+  const m = voce.membri?.[io.utente];
+  return m && RUOLI_COPIONE.includes(m.ruolo) ? m.ruolo : null;
+}
+// chi può invitare persone e cambiare i ruoli in un copione
+export const gestisceCopione = (io, voce) => ['admin', 'regia'].includes(ruoloNelCopione(io, voce));
+
+// visibilità di una nota, scelta quando la si scrive
+export const VISIBILITA = {
+  tutti:   { nome: 'Tutti',      icona: '👥', desc: 'la vede tutta la compagnia di questo copione' },
+  regia:   { nome: 'Solo regia', icona: '🎬', desc: 'la vedono la regia e chi l\'ha scritta' },
+  privata: { nome: 'Solo io',    icona: '🔒', desc: 'la vedi solo tu' },
+};
+// io = { uid, nome, ruolo (nel copione) }
+export function vedeNota(n, io) {
+  if (!n.vis || n.vis === 'tutti' || !io) return true;
+  const mia = n.chiId ? n.chiId === io.uid : n.chi === io.nome;
+  if (mia) return true;
+  return n.vis === 'regia' && (io.ruolo === 'admin' || io.ruolo === 'regia');
+}
+// il copione come lo deve ricevere una persona: senza le note che non può vedere
+export function filtraPer(doc, io) {
+  if (!doc?.note?.some((n) => n.vis && n.vis !== 'tutti')) return doc;
+  return { ...doc, note: doc.note.filter((n) => vedeNota(n, io)) };
+}
 
 export const TIPI_NOTA = {
   regia:     { nome: 'Regia',      icona: '🎬' },
@@ -170,8 +215,12 @@ export function statistiche(doc) {
 export const OPS_PROPONIBILI = ['battuta.modifica', 'battuta.personaggio', 'battuta.dividi', 'battuta.unisci', 'blocco.sposta', 'blocco.taglia',
   'blocco.nuovo', 'quadro.modifica', 'pers.modifica', 'pers.accorpa', 'pers.dividi', 'nota.aggiungi'];
 
-export function puo(ruolo, op, doc, utente) {
-  if (op.op === 'copione.importa') return ruolo === 'admin';
+export function puo(ruolo, op, doc, utente, uid) {
+  // una nota che non vedi non la puoi toccare, qualunque sia il ruolo
+  if ((op.op === 'nota.modifica' || op.op === 'nota.elimina') && uid !== undefined) {
+    const n = doc.note.find((x) => x.id === op.id); if (n && !vedeNota(n, { uid, nome: utente, ruolo })) return false;
+  }
+  if (op.op === 'copione.importa') return ruolo === 'admin' || ruolo === 'regia';
   if (ruolo === 'admin' || ruolo === 'regia') return true;
   if (op.op.startsWith('pianta.') || op.op === 'palco.modifica') return ruolo === 'tecnico';
   if (op.op === 'proposta.nuova') return ruolo !== 'lettore';
@@ -180,7 +229,7 @@ export function puo(ruolo, op, doc, utente) {
   const consentiti = NOTE_PER_RUOLO[ruolo] || [];
   if (op.op === 'nota.aggiungi') return consentiti.includes(op.tipo);
   const n = doc.note.find((x) => x.id === op.id);
-  return !!n && n.chi === utente && consentiti.includes(n.tipo);
+  return !!n && (n.chiId && uid !== undefined ? n.chiId === uid : n.chi === utente) && consentiti.includes(n.tipo);
 }
 
 // ---------------------------------------------------------------- operazioni
@@ -333,21 +382,24 @@ const OPS = {
     serveBlocco(doc, o.blocco);
     const testo = String(o.testo || '').trim(); if (!testo) throw new ErroreOp('La nota è vuota');
     const n = { id: nuovoId(doc, 'n', o), blocco: o.blocco, tipo: o.tipo, testo, chi: ctx.utente, ts: ctx.ora, prova: doc.provaCorrente };
+    if (ctx.uid) n.chiId = ctx.uid;
+    if (o.vis && o.vis !== 'tutti') { if (!VISIBILITA[o.vis]) throw new ErroreOp('Visibilità non valida'); n.vis = o.vis; }
     if (o.pianta) n.pianta = o.pianta;
     doc.note.push(n); o._id = n.id;
-    return `Nota ${TIPI_NOTA[o.tipo].nome.toLowerCase()} su «${corto(blocco(doc, o.blocco).testo || blocco(doc, o.blocco).titolo, 30)}»: ${corto(testo, 60)}`;
+    return `Nota ${TIPI_NOTA[o.tipo].nome.toLowerCase()} su «${corto(blocco(doc, o.blocco).testo || blocco(doc, o.blocco).titolo, 30)}»: ${testoNota(n)}`;
   },
   'nota.modifica'(doc, o) {
     const n = doc.note.find((x) => x.id === o.id); if (!n) throw new ErroreOp('Nota non trovata', 404);
     if (o.testo !== undefined) n.testo = String(o.testo);
     if (o.tipo !== undefined && TIPI_NOTA[o.tipo]) n.tipo = o.tipo;
     if (o.risolta !== undefined) n.risolta = !!o.risolta;
-    return `Modificata nota: ${corto(n.testo, 60)}`;
+    if (o.vis !== undefined) { if (!VISIBILITA[o.vis]) throw new ErroreOp('Visibilità non valida'); if (o.vis === 'tutti') delete n.vis; else n.vis = o.vis; }
+    return `Modificata nota: ${testoNota(n)}`;
   },
   'nota.elimina'(doc, o) {
     const n = doc.note.find((x) => x.id === o.id); if (!n) throw new ErroreOp('Nota non trovata', 404);
     doc.note = doc.note.filter((x) => x.id !== o.id);
-    return `Eliminata nota: ${corto(n.testo, 60)}`;
+    return `Eliminata nota: ${testoNota(n)}`;
   },
 
   // --- prove
@@ -539,6 +591,8 @@ const OPS = {
 };
 
 export const OPERAZIONI = Object.keys(OPS);
+// nel registro e nello storico (che vedono tutti) il testo di una nota riservata non compare
+function testoNota(n) { return !n.vis || n.vis === 'tutti' ? corto(n.testo, 60) : `(${VISIBILITA[n.vis].nome.toLowerCase()})`; }
 
 // JSON con le chiavi in ordine: per confrontare due oggetti senza badare all'ordine dei campi
 export function canonico(v) {
@@ -580,7 +634,7 @@ function applicaDentro(docIn, ops, ctx) {
   ctx = { utente: 'locale', ruolo: 'admin', ora: new Date().toISOString(), ...ctx };
   for (const o of [].concat(ops)) {
     const fn = OPS[o?.op]; if (!fn) throw new ErroreOp('Operazione sconosciuta: ' + o?.op);
-    if (!puo(ctx.ruolo, o, doc, ctx.utente)) throw new ErroreOp('Il tuo ruolo non permette questa modifica', 403);
+    if (!puo(ctx.ruolo, o, doc, ctx.utente, ctx.uid)) throw new ErroreOp('Il tuo ruolo non permette questa modifica', 403);
     const desc = fn(doc, o, ctx);
     const voce = { id: nuovoId(doc, 'r'), ts: ctx.ora, chi: ctx.utente, prova: doc.provaCorrente, op: o.op, desc, blocco: o.id || o.blocco || o._id || null };
     doc.registro.push(voce); voci.push(voce);

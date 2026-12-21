@@ -8,7 +8,11 @@ Versione attuale: vedi `js/versione.js` (schema **V.major.minor.patch**), storia
 
 > GPverse — Sipario — ideata e firmata da Paolo Galimberti
 
-## Ognuno vede il suo
+## Account e copioni
+
+Ognuno entra con **il suo account** (nome utente + codice approvato dall'admin) e trova **📚 I miei copioni**: quelli in cui è invitato, con il suo ruolo in ognuno. **Admin** e **Regia della compagnia** sono ruoli istituzionali: vedono tutti i copioni e approvano quelli creati dagli altri, che restano *in attesa* fino all'approvazione. Le note si scrivono scegliendo chi le vede: 👥 tutti, 🎬 solo regia, 🔒 solo io; quelle riservate non escono mai dal server verso chi non può vederle. Le impostazioni della Prova seguono l'account su ogni dispositivo.
+
+## Ognuno vede il suo (in ogni copione)
 
 | ruolo | sezioni |
 |---|---|
@@ -104,6 +108,7 @@ Nessuna dipendenza, nessun passaggio di build: moduli ES nel browser, come GPver
 | file | cosa c'è |
 |---|---|
 | `js/model.js` | modello dati e **operazioni** (le stesse nel browser e nel Worker), permessi e sezioni per ruolo |
+| `js/copioni.js` | 📚 I miei copioni, 👥 compagnia di un copione, preferenze dell'account |
 | `js/prova.js` | 🎧 Prova: lettura a voci (caricata solo quando apri la sezione) |
 | `js/pianta.js`, `js/pianta-svg.js` | 🗺 Pianta: editor (caricato solo quando serve) e disegno SVG condiviso con copione e stampa |
 | `js/formato.js` | formato GPverse Copione `.gpc` (lettura/scrittura) |

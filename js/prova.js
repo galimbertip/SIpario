@@ -14,13 +14,15 @@ const P = {
   i: 0, attivo: false, gen: 0, timer: null, attesaTocco: null, wake: null, audio: null,
   get opz() {
     return {
-      miei: LS.get('prova.miei', null) ?? [...A.miei], modo: LS.get('prova.modo', 'tempo'), velocita: LS.get('prova.velocita', 1),
+      miei: LS.get(kc('prova.miei'), null) ?? [...A.miei], modo: LS.get('prova.modo', 'tempo'), velocita: LS.get('prova.velocita', 1),
       nascondi: LS.get('prova.nascondi', false), indicazioni: LS.get('prova.indicazioni', false), azioni: LS.get('prova.azioni', false),
       soloMiei: LS.get('prova.soloMiei', false), motore: LS.get('prova.motore', 'sistema'), schermo: LS.get('prova.schermo', true),
     };
   },
 };
 const imposta = (k, v) => LS.set('prova.' + k, v);
+// personaggi e voci dipendono dal copione aperto
+const kc = (k) => `${k}.${A.store?.c || 'locale'}`;
 let vistaEl = null;
 
 // ---------------------------------------------------------------- cosa si legge
@@ -52,7 +54,7 @@ if ('speechSynthesis' in window) { caricaVoci(); speechSynthesis.onvoiceschanged
 // impostazione voce di un personaggio: { sistema: nomeVoce, tono, eleven: voiceId }
 // se non scelta: voce italiana a rotazione e tono diverso per ognuno, così si distinguono anche con una sola voce
 function voceDi(persId) {
-  const salvate = LS.get('prova.voci', {}), s = salvate[persId] || {};
+  const salvate = LS.get(kc('prova.voci'), {}), s = salvate[persId] || {};
   const idx = Math.max(0, A.doc.personaggi.findIndex((p) => p.id === persId));
   const it = vociSistema.filter((v) => /^it/i.test(v.lang));
   const pool = it.length ? it : vociSistema;
@@ -60,7 +62,7 @@ function voceDi(persId) {
   const toni = [1, 0.8, 1.2, 0.9, 1.1, 0.7, 1.3];
   return { sistema, tono: s.tono ?? toni[Math.floor(idx / Math.max(1, pool.length)) % toni.length], eleven: s.eleven || '' };
 }
-const voceNarratore = () => { const s = LS.get('prova.voci', {}).__narratore || {}; return { sistema: vociSistema.find((v) => v.name === s.sistema) || vociSistema.find((v) => /^it/i.test(v.lang)) || null, tono: s.tono ?? 1, eleven: s.eleven || '' }; };
+const voceNarratore = () => { const s = LS.get(kc('prova.voci'), {}).__narratore || {}; return { sistema: vociSistema.find((v) => v.name === s.sistema) || vociSistema.find((v) => /^it/i.test(v.lang)) || null, tono: s.tono ?? 1, eleven: s.eleven || '' }; };
 
 function parlaSistema(testo, voce, gen) {
   return new Promise((ok) => {
@@ -253,12 +255,12 @@ async function sceltaMiei() {
     pulsanti: [{ testo: 'Annulla', valore: null }, { testo: 'Nessuno (ascolto tutto)', valore: [] }, { testo: 'Fatto', classe: 'oro', valore: (d) => [...d.querySelectorAll('input:checked')].map((x) => x.value) }],
     onApri: (d) => d.querySelectorAll('label.toggle input').forEach((i) => (i.onchange = () => i.parentElement.classList.toggle('on', i.checked))),
   });
-  if (v) { imposta('miei', v); ferma(); disegna(vistaEl); }
+  if (v) { LS.set(kc('prova.miei'), v); ferma(); disegna(vistaEl); }
 }
 
 async function impostazioni() {
   ferma(); caricaVoci();
-  const o = P.opz, doc = A.doc, salvate = LS.get('prova.voci', {});
+  const o = P.opz, doc = A.doc, salvate = LS.get(kc('prova.voci'), {});
   const opzSis = (nome) => `<option value="">automatica</option>${vociSistema.map((v) => `<option value="${esc(v.name)}" ${v.name === nome ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}`;
   let vociEL = LS.get('prova.vociEL', []);
   const opzEL = (id) => `<option value="">— voce del dispositivo —</option>${vociEL.map((v) => `<option value="${esc(v.id)}" ${v.id === id ? 'selected' : ''}>${esc(v.nome)}</option>`).join('')}`;
@@ -310,7 +312,7 @@ async function impostazioni() {
   if (!r) return;
   const nuove = {};
   r.querySelectorAll('[data-v]').forEach((rv) => { nuove[rv.dataset.v] = { sistema: rv.querySelector('[data-k="sistema"]').value, tono: +rv.querySelector('[data-k="tono"]').value, eleven: rv.querySelector('[data-k="eleven"]').value }; });
-  LS.set('prova.voci', nuove);
+  LS.set(kc('prova.voci'), nuove);
   imposta('azioni', r.querySelector('#oAz').checked); imposta('schermo', r.querySelector('#oSc').checked);
   imposta('motore', r.querySelector('#oMot').value);
   const key = r.querySelector('#oKey').value.trim(); if (key) LS.set('prova.chiaveEL', key); else LS.del('prova.chiaveEL');

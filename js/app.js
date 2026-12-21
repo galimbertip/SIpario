@@ -6,7 +6,7 @@
 
 import { VERSIONE, STORIA } from './versione.js';
 import { FIRMA, firmaIntegra } from './firma.js';
-import { applica, opAnnulla, conIdProposti, inScena, statistiche, mappaPosizioni, dove, blocco, indice, personaggio, TIPI_NOTA, RUOLI, puo, OPS_PROPONIBILI, SEZIONI, sezioniDi } from './model.js';
+import { applica, opAnnulla, conIdProposti, inScena, statistiche, mappaPosizioni, dove, blocco, indice, personaggio, TIPI_NOTA, RUOLI, puo, OPS_PROPONIBILI, SEZIONI, sezioniDi, VISIBILITA, RUOLI_GLOBALI } from './model.js';
 import { svgPianta } from './pianta-svg.js';
 import { creaStore, LS, ErroreRete } from './store.js';
 import { $, $$, esc, ricco, toast, quando, dataIt, finestra, conferma, chiediTesto, diffParole, dettaturaDisponibile, detta } from './ui.js';
@@ -19,6 +19,8 @@ export const A = {
   get io() { return A.store?.io || null; },
   get ruolo() { return A.io?.ruolo || 'lettore'; },
   get regia() { return ['admin', 'regia'].includes(A.ruolo); },
+  // admin e regia della compagnia: vedono tutti i copioni e approvano i nuovi
+  get istituzionale() { return ['admin', 'regia'].includes(A.io?.ruoloGlobale); },
   // sezioni visibili: quelle del ruolo; admin e modalità locale possono "vedere come" un altro ruolo
   get vediCome() { return A.ruolo === 'admin' ? LS.get('vediCome', '') : ''; },
   get sezioni() { return sezioniDi(A.vediCome || A.ruolo); },
@@ -68,7 +70,7 @@ export async function esegui(ops, { annullabile = true } = {}) {
 // Regia e admin: si rimettono com'erano le parti toccate (se nessuno le ha cambiate nel frattempo).
 // Gli altri ruoli: si può annullare la propria nota o ritirare la propria proposta.
 const OP_NON_ANNULLABILI = ['copione.importa', 'modifica.annulla'];
-function serverAggiornato() { return A.store.tipo === 'locale' || confrontaVersioni(A.versioneServer, 'V.0.1.0') >= 0; }
+function serverAggiornato() { return A.store.tipo === 'locale' || confrontaVersioni(A.versioneServer, 'V.0.2.0') >= 0; }
 export function confrontaVersioni(a, b) {
   const n = (v) => String(v || '0').replace(/^V\./, '').split('.').map((x) => +x || 0);
   const x = n(a), y = n(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0;
@@ -89,8 +91,8 @@ function ricordaAnnulla(prima, ops, r) {
     if (o.op === 'nota.aggiungi' && id) inv = [{ op: 'nota.elimina', id }];
     if (o.op === 'proposta.nuova' && id) inv = [{ op: 'proposta.ritira', id }];
     const n = prima.note.find((x) => x.id === o.id);
-    if (o.op === 'nota.modifica' && n) inv = [{ op: 'nota.modifica', id: n.id, testo: n.testo, risolta: !!n.risolta }];
-    if (o.op === 'nota.elimina' && n) inv = [{ op: 'nota.aggiungi', blocco: n.blocco, tipo: n.tipo, testo: n.testo }];
+    if (o.op === 'nota.modifica' && n) inv = [{ op: 'nota.modifica', id: n.id, testo: n.testo, risolta: !!n.risolta, vis: n.vis || 'tutti' }];
+    if (o.op === 'nota.elimina' && n) inv = [{ op: 'nota.aggiungi', blocco: n.blocco, tipo: n.tipo, testo: n.testo, ...(n.vis ? { vis: n.vis } : {}) }];
   }
   if (!inv) return;
   A.annulla.push({ desc, ops: inv }); if (A.annulla.length > 15) A.annulla.shift();
@@ -210,6 +212,8 @@ function statoRete(s) {
 
 function disegnaSchede() {
   const nav = $('#schede'), sez = A.sezioni;
+  nav.style.display = A.vista === 'copioni' ? 'none' : '';
+  if (A.vista === 'copioni') return;
   if (!sez.includes(A.vista)) A.vista = 'copione';
   const chiave = sez.join(',');
   if (nav.dataset.sez !== chiave) {
@@ -222,14 +226,14 @@ function disegnaSchede() {
 function disegnaTestata() {
   disegnaSchede();
   $('#versione').textContent = VERSIONE;
-  $('#sottotitolo').textContent = (A.doc?.produzione?.titolo || A.doc?.titolo || 'Copione di regia') + ' · GPverse';
-  $('#io').textContent = A.io ? `${A.io.nome} · ${RUOLI[A.ruolo]?.nome || A.ruolo}` : 'Accedi';
+  $('#sottotitolo').textContent = A.vista === 'copioni' ? 'I miei copioni · GPverse' : (A.doc?.produzione?.titolo || A.doc?.titolo || 'Copione di regia') + (A.store?.tipo === 'remoto' ? ' ▾' : ' · GPverse');
+  $('#io').textContent = A.io ? `${A.io.nome} · ${A.vista === 'copioni' ? RUOLI_GLOBALI[A.io.ruoloGlobale]?.nome || '' : RUOLI[A.ruolo]?.nome || A.ruolo}` : 'Accedi';
   const pr = A.doc?.prove?.find((p) => p.id === A.doc.provaCorrente);
   const bar = $('#provaBar');
   const attesa = (A.doc?.proposte || []).filter((p) => p.stato === 'attesa').length;
   const num = $('#numAppunti'); if (num) { num.hidden = !attesa; num.textContent = attesa; }
-  if (!A.doc) { bar.hidden = true; return; }
-  bar.hidden = false;
+  if (!A.doc || A.vista === 'copioni') { bar.hidden = true; bar.style.display = 'none'; $('#fab').hidden = true; $('#fabMic').hidden = true; return; }
+  bar.hidden = false; bar.style.display = '';
   if (pr) {
     const n = A.doc.registro.filter((r) => r.prova === pr.id).length;
     bar.className = 'prova-bar';
@@ -349,12 +353,12 @@ function disegnaCopione(v) {
 function pushNote(html, note) {
   if (!note?.length) return;
   html.push('<div class="note">');
-  for (const n of note) html.push(`<div class="nota ${n.tipo}${n.risolta ? ' risolta' : ''}" data-nota="${n.id}" data-proposta="${n.proposta ? 1 : 0}">${TIPI_NOTA[n.tipo]?.icona || ''} ${esc(n.testo)} <small>— ${esc(n.chi)}</small></div>`);
+  for (const n of note) html.push(`<div class="nota ${n.tipo}${n.risolta ? ' risolta' : ''}${n.vis ? ' ris-' + n.vis : ''}" data-nota="${n.id}" data-proposta="${n.proposta ? 1 : 0}">${TIPI_NOTA[n.tipo]?.icona || ''} ${esc(n.testo)} <small>— ${esc(n.chi)}${n.vis ? ' · ' + VISIBILITA[n.vis].icona + ' ' + esc(VISIBILITA[n.vis].nome.toLowerCase()) : ''}</small></div>`);
   html.push('</div>');
 }
 function vuotoCopione() {
   return `<div class="scheda vuoto"><h2>Il copione è vuoto</h2><p>${A.ruolo === 'admin' ? 'Importa il copione (file .json di Sipario, oppure testo in formato .gpc) da <b>Altro → Importa</b>.' : 'L\'admin non ha ancora caricato il copione.'}</p>
-    ${A.ruolo === 'admin' ? '<button class="btn oro" data-azione="importa">Importa un copione</button>' : ''}</div>`;
+    ${A.regia ? '<button class="btn oro" data-azione="importa">Importa un copione</button>' : ''}</div>`;
 }
 
 // blocco "di riferimento" per l'appunto rapido: il selezionato, o il primo visibile in alto
@@ -427,8 +431,10 @@ async function eseguiAzione(k, b, opz = {}) {
   }
   if (k.startsWith('nota:')) {
     const tipo = k.slice(5);
-    const t = await testoConDettatura(`${TIPI_NOTA[tipo].icona} Nota ${TIPI_NOTA[tipo].nome.toLowerCase()}`, '', tipo === 'movimento' ? 'es. entra da quinta SX, va al tavolo, si siede' : '');
-    if (t) return esegui([{ op: 'nota.aggiungi', blocco: b.id, tipo, testo: t }]);
+    const r = await testoConDettatura(`${TIPI_NOTA[tipo].icona} Nota ${TIPI_NOTA[tipo].nome.toLowerCase()}`, '', tipo === 'movimento' ? 'es. entra da quinta SX, va al tavolo, si siede' : '',
+      A.store.tipo === 'remoto' ? sceltaVisibilita(LS.get('visNota', 'tutti')) : '', (d) => ({ vis: d.querySelector('[name="vis"]:checked')?.value || 'tutti' }));
+    const t = typeof r === 'string' ? r : r?.testo;
+    if (t) { if (r.vis) LS.set('visNota', r.vis); return esegui([{ op: 'nota.aggiungi', blocco: b.id, tipo, testo: t, ...(r.vis && r.vis !== 'tutti' ? { vis: r.vis } : {}) }]); }
   }
   if (k === 'inserisci') {
     const tipo = await finestra({ titolo: 'Inserisci dopo', pulsanti: [], html: `<div class="azioni">${[['battuta', '💬 Battuta'], ['didascalia', '🎬 Indicazione di scena'], ['descrizione', '📍 Descrizione'], ['quadro', '## Quadro'], ['atto', '# Atto']].map(([v, t]) => `<button class="btn" data-k="${v}">${t}</button>`).join('')}</div>`, onApri: (d) => d.querySelectorAll('[data-k]').forEach((x) => (x.onclick = () => d.chiudi(x.dataset.k))) });
@@ -465,20 +471,31 @@ async function modificaPresenti(qid) {
   if (v) await fai([{ op: 'quadro.modifica', id: qid, presenti: v }], { anteprima: false });
 }
 
+// chi la vede: tutti / solo regia / solo io (scelto quando si scrive la nota)
+export function sceltaVisibilita(sel = 'tutti') {
+  return `<label class="campo">Chi la vede</label><div class="azioni vis-scelta">${Object.entries(VISIBILITA).map(([k, v]) => `<label class="toggle ${k === sel ? 'on' : ''}" title="${esc(v.desc)}"><input type="radio" name="vis" value="${k}" ${k === sel ? 'checked' : ''} onchange="this.closest('.vis-scelta').querySelectorAll('label').forEach(l=>l.classList.toggle('on',l.contains(this)))"> ${v.icona} ${esc(v.nome)}</label>`).join('')}</div>`;
+}
+const notaMia = (n) => (n.chiId ? n.chiId === A.io?.utente : n.chi === A.io?.nome);
+
 async function azioniNota(id, proposta) {
   if (proposta) { vai('appunti'); return; }
   const n = A.doc.note.find((x) => x.id === id); if (!n) return;
-  const mia = n.chi === A.io?.nome;
+  const mia = notaMia(n), vis = VISIBILITA[n.vis || 'tutti'];
   const k = await finestra({
     titolo: `${TIPI_NOTA[n.tipo].icona} Nota ${TIPI_NOTA[n.tipo].nome.toLowerCase()}`, foglio: true, pulsanti: [],
-    html: `<p>${esc(n.testo)}</p><p class="nota-dim">${esc(n.chi)} · ${quando(n.ts)}</p><div class="azioni">
+    html: `<p>${esc(n.testo)}</p><p class="nota-dim">${esc(n.chi)} · ${quando(n.ts)}${A.store.tipo === 'remoto' ? ` · ${vis.icona} ${esc(vis.nome)}` : ''}</p><div class="azioni">
       ${A.regia || mia ? '<button class="btn" data-k="mod">✏️ Modifica</button>' : ''}
+      ${mia && A.store.tipo === 'remoto' ? '<button class="btn" data-k="vis">👁 Chi la vede</button>' : ''}
       ${A.regia || mia ? `<button class="btn" data-k="ris">${n.risolta ? '↩ Riapri' : '✔ Fatta / risolta'}</button>` : ''}
       ${A.regia || mia ? '<button class="btn rosso" data-k="del">🗑 Elimina</button>' : ''}</div>`,
     onApri: (d) => d.querySelectorAll('[data-k]').forEach((x) => (x.onclick = () => d.chiudi(x.dataset.k))),
   });
   if (k === 'mod') { const t = await chiediTesto('Modifica nota', n.testo, { multi: true }); if (t) esegui([{ op: 'nota.modifica', id, testo: t }]); }
   if (k === 'ris') esegui([{ op: 'nota.modifica', id, risolta: !n.risolta }]);
+  if (k === 'vis') {
+    const v = await finestra({ titolo: '👁 Chi vede questa nota', html: sceltaVisibilita(n.vis || 'tutti'), pulsanti: [{ testo: 'Annulla', valore: null }, { testo: 'Salva', classe: 'oro', valore: (d) => d.querySelector('[name="vis"]:checked')?.value }] });
+    if (v && v !== (n.vis || 'tutti')) esegui([{ op: 'nota.modifica', id, vis: v }]);
+  }
   if (k === 'del' && await conferma('Elimina nota', `<p>${esc(n.testo)}</p>`, 'Elimina', 'rosso')) esegui([{ op: 'nota.elimina', id }]);
 }
 
@@ -657,7 +674,7 @@ function novita(forza = false) {
 export async function aggiornaOra() {
   toast('Aggiorno l\'app…', false, 8000);
   const file = ['./', 'index.html', 'sw.js', 'manifest.webmanifest', 'css/app.css', 'assets/icon.svg',
-    ...['app', 'viste', 'ui', 'model', 'store', 'formato', 'export', 'importa-docx', 'versione', 'firma', 'prova', 'pianta', 'pianta-svg'].map((f) => `js/${f}.js`)];
+    ...['app', 'viste', 'ui', 'model', 'store', 'formato', 'export', 'importa-docx', 'versione', 'firma', 'prova', 'pianta', 'pianta-svg', 'copioni'].map((f) => `js/${f}.js`)];
   try {
     const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update();
     if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
@@ -689,12 +706,28 @@ async function sincronizza() {
       disegna(); toast(nuoviAppunti.length ? `✎ Nuovo appunto da ${nuoviAppunti[0].da || nuoviAppunti[0].chi}` : 'Copione aggiornato da un altro dispositivo');
       if (nuoviAppunti.length && navigator.vibrate) navigator.vibrate(120);
     } else statoRete('ok');
-  } catch (e) { statoRete(e.codice === 0 ? 'ko' : 'ok'); if (e.codice === 401) avvio(); }
+  } catch (e) { statoRete(e.codice === 0 ? 'ko' : 'ok'); if (e.codice === 401) avvio(); if ([403, 404].includes(e.codice)) { A.store.apri(null); elencoCopioni(e.message); } }
 }
 function pianificaSync() {
   clearInterval(timerSync);
   const veloce = !!A.doc?.provaCorrente;
   timerSync = setInterval(sincronizza, veloce ? 8000 : 25000);
+}
+
+// l'elenco dei copioni (solo col server)
+export async function elencoCopioni(msg) {
+  if (A.vista === 'prova') (await modulo('prova')).ferma();
+  if (A.vista === 'pianta') await (await modulo('pianta')).salvaSeServe();
+  A.vista = 'copioni'; A.doc = null; clearInterval(timerSync);
+  disegnaTestata(); window.scrollTo(0, 0);
+  if (msg) toast(msg, true, 4500);
+  return (await modulo('copioni')).elenco($('#vista'));
+}
+// apre un copione dall'elenco
+export async function apriCopione(id) {
+  A.store.apri(id); A.annulla = []; aggiornaAnnulla(); A.sel = null; A.vista = 'copione';
+  $('#vista').innerHTML = '<div class="scheda vuoto"><p class="nota-dim">Apro il copione…</p></div>';
+  return caricaCopioneAperto();
 }
 
 export async function avvio() {
@@ -706,32 +739,33 @@ export async function avvio() {
   statoRete('');
   disegnaTestata();
   if (A.store.tipo === 'remoto' && !A.store.io) { A.doc = null; return viste.accesso($('#vista')); }
+  if (A.store.tipo === 'remoto') {
+    A.store.info().then((i) => { A.versioneServer = i.versione; A.serverMulti = !!i.multicopione; }).catch(() => {});
+    (await modulo('copioni')).sincronizzaPreferenze().catch(() => {});
+    if (!A.store.c) return elencoCopioni();
+  }
+  return caricaCopioneAperto();
+}
+
+async function caricaCopioneAperto() {
   try {
     if (A.store.tipo === 'remoto') { A.doc = A.store.cache(); if (A.doc) disegna(); }
     if (A.store.tipo === 'remoto' && A.store.coda().length) await inviaCoda({ silenzioso: false }).catch(() => {});
     A.doc = await A.store.carica(); statoRete('ok');
     if (A.store.tipo === 'remoto') {
       A.store.aggiornaIo().then(disegnaTestata).catch(() => {});
-      A.store.info().then((i) => { A.versioneServer = i.versione; }).catch(() => {});
       if (A.store.scartate().length) setTimeout(mostraScartate, 1500);
     }
   } catch (e) {
     statoRete('ko');
     if (e.codice === 401) return viste.accesso($('#vista'));
+    // copione tolto, non più mio, o nessuno scelto: torno all'elenco (le modifiche in coda restano salvate sul dispositivo)
+    if (A.store.tipo === 'remoto' && [403, 404, 409].includes(e.codice)) { A.store.apri(null); return elencoCopioni(e.codice === 409 ? '' : e.message); }
     if (!A.doc) { $('#vista').innerHTML = `<div class="scheda vuoto"><h2>Server non raggiungibile</h2><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Riprova</button> <button class="btn" data-azione="locale">Usa la modalità locale</button></div>`; return; }
     toast(A.store.coda?.().length ? `Offline: ${A.store.coda().length} modifiche in attesa, le invio quando torna la rete` : 'Offline: stai vedendo l\'ultima copia salvata (puoi lavorare lo stesso)', true, 4500);
   }
   disegna(); pianificaSync(); statoRete(A.store.coda?.().length ? 'ko' : 'ok');
   setTimeout(promemoriaBackup, 2500);
-  // server ancora vuoto ma su questo dispositivo c'è un copione locale: proponi di caricarlo
-  const loc = LS.get('copioneLocale');
-  if (A.store.tipo === 'remoto' && A.ruolo === 'admin' && !A.doc.blocchi.length && loc?.blocchi?.length) {
-    const nb = loc.blocchi.filter((b) => b.tipo === 'battuta').length;
-    if (await conferma('Il server è ancora vuoto', `<p>Su questo dispositivo c'è il copione <b>${esc(loc.titolo || '')}</b> (${nb} battute) che avevi in modalità locale.</p><p>Lo carico sul server? Da quel momento lo vedranno tutti i dispositivi collegati.</p>`, '⬆ Carica sul server')) {
-      const r = await esegui([{ op: 'copione.importa', copione: loc }]);
-      if (r) toast('Copione caricato sul server ✓');
-    }
-  }
 }
 
 // promemoria backup: in modalità locale ogni 7 giorni (il copione è solo in questo browser);
@@ -765,7 +799,8 @@ document.addEventListener('click', async (e) => {
 });
 $('#schede').onclick = (e) => { const b = e.target.closest('[data-vista]'); if (b) vai(b.dataset.vista); };
 $('#versione').onclick = () => novita(true);
-$('#io').onclick = () => (A.store?.tipo === 'remoto' && !A.io ? viste.accesso($('#vista')) : vai('altro'));
+$('#io').onclick = () => (A.store?.tipo === 'remoto' && !A.io ? viste.accesso($('#vista')) : A.vista === 'copioni' ? null : vai('altro'));
+$('#sottotitolo').parentElement.onclick = () => { if (A.store?.tipo === 'remoto' && A.io && A.vista !== 'copioni') elencoCopioni(); };
 $('#fab').onclick = () => appunto(null);
 $('#annulla').onclick = () => annullaUltima();
 $('#rete').onclick = () => { if (A.store?.coda().length) inviaCoda(); };

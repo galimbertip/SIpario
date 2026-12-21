@@ -1,10 +1,10 @@
 // Sipario — viste: accesso, diario e storico, produzione e locandina, esporta, accessi, impostazioni
 // (c) GPverse — Paolo Galimberti
 
-import { A, fai, esegui, vai, disegna, differenze, htmlBlocco, nuovaProva, testoConDettatura, inviaCoda, mostraScartate, confrontaVersioni } from './app.js';
+import { A, fai, esegui, vai, disegna, differenze, htmlBlocco, nuovaProva, testoConDettatura, inviaCoda, mostraScartate, confrontaVersioni, elencoCopioni, modulo } from './app.js';
 import { VERSIONE } from './versione.js';
 import { FIRMA, decodificaFirma, firmaIntegra } from './firma.js';
-import { blocco, personaggio, dove, RUOLI, RUOLI_TROUPE, titoliDiCoda, TIPI_NOTA } from './model.js';
+import { blocco, personaggio, dove, RUOLI, RUOLI_GLOBALI, RUOLI_COPIONE, RUOLI_TROUPE, titoliDiCoda, TIPI_NOTA } from './model.js';
 import { LS, StoreRemoto } from './store.js';
 import { leggiGpc } from './formato.js';
 import { leggiDocx } from './importa-docx.js';
@@ -21,7 +21,7 @@ export async function accesso(v) {
   $('#provaBar').hidden = true; $('#fab').hidden = true; $('#fabMic').hidden = true;
   if (rq) {
     v.innerHTML = `<div class="scheda" style="text-align:center"><h2>Richiesta di accesso inviata</h2>
-      <p>Comunica questo codice all'admin (Paolo): lo inserirà nel suo pannello e sceglierà il tuo ruolo.</p>
+      <p>Comunica questo codice all'admin (Paolo): lo inserirà nel suo pannello. Poi la regia ti inviterà nei copioni, con il tuo ruolo in ognuno.</p>
       <div class="codice-grande">${esc(rq.codice)}</div><p class="nota-dim">Nome: <b>${esc(rq.nome)}</b> · utente: <b>${esc(rq.utente)}</b><br>Il codice vale 30 minuti. Questa pagina si aggiorna da sola.</p>
       <button class="btn" id="annulla">Annulla richiesta</button></div>`;
     $('#annulla').onclick = () => { LS.del('richiesta'); accesso(v); };
@@ -29,7 +29,7 @@ export async function accesso(v) {
       if (!LS.get('richiesta')) return;
       try {
         const r = await st.controllaRichiesta();
-        if (r.stato === 'approvata') { toast(`Benvenuto ${r.nome}! Ruolo: ${RUOLI[r.ruolo]?.nome}`); return (await import('./app.js')).avvio(); }
+        if (r.stato === 'approvata') { toast(`Benvenuto ${r.nome}!`); return (await import('./app.js')).avvio(); }
         if (r.stato === 'scaduta' || r.stato === 'rifiutata') { toast(r.stato === 'rifiutata' ? 'Richiesta rifiutata' : 'Codice scaduto: richiedi di nuovo', true); return accesso(v); }
       } catch (e) { toast(e.message, true); }
       setTimeout(giro, 4000);
@@ -38,7 +38,7 @@ export async function accesso(v) {
     return;
   }
   v.innerHTML = `<div class="scheda"><h2>Accedi a Sipario</h2>
-    <p class="nota-dim">Scrivi chi sei: riceverai un codice a 6 cifre da comunicare all'admin, che approva l'accesso e sceglie il tuo ruolo.</p>
+    <p class="nota-dim">Scrivi chi sei: riceverai un codice a 6 cifre da comunicare all'admin, che approva l'accesso. Il tuo account è personale: dentro trovi i copioni in cui sei invitato, ognuno con il tuo ruolo.</p>
     <label class="campo">Il tuo nome (come ti conoscono in compagnia)</label><input type="text" id="an" placeholder="es. Lorenza" autocomplete="name">
     <label class="campo">Nome utente (senza spazi)</label><input type="text" id="au" placeholder="es. lorenza" autocapitalize="none" autocomplete="username">
     <label class="toggle" style="margin-top:12px"><input type="checkbox" id="aa"> sono l'admin</label>
@@ -146,7 +146,7 @@ async function confronto(rif, titolo) {
     return `<button class="btn" style="text-align:left" data-q="${q.id}" ${n === 0 ? 'disabled' : ''}><b>${esc(dove(vecchio, q.id))}</b><br><small class="nota-dim">${n === null ? 'questo quadro oggi non esiste più' : n === 0 ? 'identico a oggi' : n + ' differenze'}</small></button>`;
   });
   const k = await finestra({
-    titolo: `Confronto con «${esc(titolo || 'versione')}»`, pulsanti: A.ruolo === 'admin' ? [{ testo: 'Ripristina TUTTO il copione', valore: 'tutto', classe: 'rosso' }] : [],
+    titolo: `Confronto con «${esc(titolo || 'versione')}»`, pulsanti: A.regia ? [{ testo: 'Ripristina TUTTO il copione', valore: 'tutto', classe: 'rosso' }] : [],
     html: `<p class="nota-dim">Scegli un quadro per vedere com'era e com'è, e ripristinarlo (tutto o una battuta per volta).</p><div class="lista">${righe.join('')}</div>`,
     onApri: (d) => d.querySelectorAll('[data-q]').forEach((x) => (x.onclick = () => d.chiudi(x.dataset.q))),
   });
@@ -221,8 +221,10 @@ export function altro(v) {
   const vediCome = admin ? `<div class="scheda"><h2>👁 Vedi l'app come…</h2><p class="nota-dim">Per controllare cosa vedono gli altri: cambia solo le sezioni mostrate qui, non i permessi.</p>
       <div class="azioni">${['', 'regia', 'tecnico', 'attore', 'lettore'].map((r) => `<button class="btn piccolo ${(A.vediCome || '') === r ? 'blu' : ''}" data-come="${r}">${r ? esc(RUOLI[r].nome) : 'Admin (tutto)'}</button>`).join('')}</div></div>` : '';
   v.innerHTML = `
-    <div class="scheda"><h2>👤 ${esc(io?.nome || '')}</h2><p class="nota-dim">Ruolo: <b>${esc(RUOLI[A.ruolo]?.nome)}</b> — ${esc(RUOLI[A.ruolo]?.desc)}${A.store.tipo === 'locale' ? ' · modalità locale' : ''}</p>
-      <div class="riga">${A.store.tipo === 'remoto' ? '<button class="btn" id="esci">Esci da questo dispositivo</button>' : '<button class="btn" id="nomeLoc">Il mio nome</button>'}<button class="btn" id="mieiP">★ I miei personaggi</button></div></div>
+    <div class="scheda"><h2>👤 ${esc(io?.nome || '')}</h2><p class="nota-dim">In questo copione: <b>${esc(RUOLI[A.ruolo]?.nome)}</b> — ${esc(RUOLI[A.ruolo]?.desc)}${A.store.tipo === 'locale' ? ' · modalità locale' : ` · in compagnia: <b>${esc(RUOLI_GLOBALI[io?.ruoloGlobale]?.nome || '')}</b>`}</p>
+      <div class="riga">${A.store.tipo === 'remoto' ? '<button class="btn oro" id="cambiaC">📚 I miei copioni</button><button class="btn" id="esci">Esci da questo dispositivo</button>' : '<button class="btn" id="nomeLoc">Il mio nome</button>'}<button class="btn" id="mieiP">★ I miei personaggi</button></div></div>
+    ${A.store.tipo === 'remoto' && A.regia ? `<div class="scheda" id="compagnia"><h2>👥 Compagnia di questo copione</h2><p class="nota-dim">Carico…</p></div>
+      <div class="scheda"><h2>📚 Questo copione</h2><div class="riga"><button class="btn" id="rinC">✏️ Nome nell'elenco</button>${A.istituzionale ? '<button class="btn rosso" id="eliC">Togli dall\'elenco</button>' : ''}</div></div>` : ''}
 
     ${vediCome}
     <div class="scheda"><h2>🎟 Produzione</h2>
@@ -239,20 +241,20 @@ export function altro(v) {
         <button class="btn" data-x="backup">💾 Backup completo (.json)</button>
       </div><p class="nota-dim">Il Gobbo Digitale accetta .txt, .pdf, .docx e .json: il .txt è il più sicuro, oppure il Word attori.</p></div>
 
-    ${admin ? `<div class="scheda"><h2>⬆ Importa</h2><p class="nota-dim">Sostituisce il copione (il diario resta). File: Word <b>.docx</b> (anche scaricato da Google Docs: File → Scarica → Microsoft Word), .json di Sipario, oppure testo .gpc / .txt.</p><button class="btn" id="imp">Importa un copione</button></div>` : ''}
+    ${R ? `<div class="scheda"><h2>⬆ Importa</h2><p class="nota-dim">Sostituisce il copione (il diario resta). File: Word <b>.docx</b> (anche scaricato da Google Docs: File → Scarica → Microsoft Word), .json di Sipario, oppure testo .gpc / .txt.</p><button class="btn" id="imp">Importa un copione</button></div>` : ''}
 
-    ${admin && A.store.tipo === 'remoto' ? '<div class="scheda" id="accessi"><h2>🔑 Accessi</h2><p class="nota-dim">Carico…</p></div>' : ''}
+    ${A.io?.ruoloGlobale === 'admin' && A.store.tipo === 'remoto' ? '<div class="scheda" id="accessi"><h2>🔑 Accessi</h2><p class="nota-dim">Carico…</p></div>' : ''}
 
     ${A.store.tipo === 'locale' ? `<div class="scheda" style="border-color:var(--acc)"><h2>⚠️ Stai lavorando solo su questo dispositivo</h2><p>In modalità locale PC e telefono hanno <b>due copie separate</b> del copione. Per lavorare sullo stesso copione da qualsiasi dispositivo collega il server: <a href="${REPO}/blob/main/INSTALLA.md" target="_blank" rel="noopener">guida (15–20 minuti, solo dal browser)</a>.</p></div>` : ''}
     ${A.store.tipo === 'remoto' && (A.store.coda().length || A.store.scartate().length) ? `<div class="scheda" style="border-color:var(--acc)"><h2>📴 Modifiche fatte senza rete</h2>
       ${A.store.coda().length ? `<p><b>${A.store.coda().length}</b> in attesa di invio (restano salvate su questo dispositivo anche se chiudi l'app):</p><ul>${A.store.coda().map((v) => `<li>${esc(v.desc)} <small class="nota-dim">${quando(v.ts)}</small></li>`).join('')}</ul><button class="btn oro" id="inviaOra">📶 Invia ora</button>` : ''}
       ${A.store.scartate().length ? `<p>⚠️ ${A.store.scartate().length} non accettate dal server. <a href="#" id="vediScartate">Vedi quali</a></p>` : ''}</div>` : ''}
-    ${A.store.tipo === 'remoto' && admin && A.versioneServer && confrontaVersioni(A.versioneServer, VERSIONE) < 0 ? `<div class="scheda" style="border-color:var(--acc2)"><h2>🛠 Il portinaio è da aggiornare</h2><p>Il server (Cloudflare Worker) è alla <b>${esc(A.versioneServer)}</b>, l'app alla ${VERSIONE}. Finché non lo aggiorni, «↶ Annulla» per la regia resta spento. Come fare: <a href="${REPO}/blob/main/INSTALLA.md#aggiornare-il-portinaio" target="_blank" rel="noopener">guida, 2 minuti</a>.</p></div>` : ''}
+    ${A.store.tipo === 'remoto' && admin && A.versioneServer && confrontaVersioni(A.versioneServer, VERSIONE) < 0 ? `<div class="scheda" style="border-color:var(--acc2)"><h2>🛠 Il portinaio è da aggiornare</h2><p>Il server (Cloudflare Worker) è alla <b>${esc(A.versioneServer)}</b>, l'app alla ${VERSIONE}. Finché non lo aggiorni, «I miei copioni» e i ruoli per copione non funzionano. Come fare: <a href="${REPO}/blob/main/INSTALLA.md#aggiornare-il-portinaio" target="_blank" rel="noopener">guida, 2 minuti</a>.</p></div>` : ''}
     <div class="scheda"><h2>🔌 Dove sono i dati</h2>
       <p class="nota-dim">${A.store.tipo === 'remoto' ? 'Server: <b>' + esc(A.store.url) + '</b> (copione nel repo GitHub privato, ogni salvataggio è una versione).' : 'Modalità locale: il copione è salvato solo in questo browser. Fai backup ogni tanto.'}</p>
       <label class="campo">Indirizzo del server (Cloudflare Worker)</label><input type="url" id="srv" value="${esc(LS.get('server', ''))}" placeholder="https://sipario.tuonome.workers.dev">
       <div class="riga" style="margin-top:8px"><button class="btn blu" id="colleg">Collega al server</button>${A.store.tipo === 'remoto' ? '<button class="btn" id="altroDisp">📱 Collega un altro dispositivo</button>' : ''}${A.store.tipo === 'remoto' ? '<button class="btn" data-azione="locale">Passa alla modalità locale</button>' : ''}
-      ${A.store.tipo === 'remoto' && admin && LS.get('copioneLocale') ? '<button class="btn" id="suServer">⬆ Carica sul server il copione locale</button>' : ''}</div></div>
+</div></div>
 
     <div class="scheda"><h2>ℹ️ Info</h2>
       <p><b>Sipario ${VERSIONE}</b> · <a href="#" id="nov">novità</a> · <a href="#" id="forzaAgg">forza aggiornamento</a> · <a href="${REPO}" target="_blank" rel="noopener">GitHub</a></p>
@@ -281,48 +283,50 @@ export function altro(v) {
     finestra({ titolo: '📱 Collega un altro dispositivo', html: `<p>Apri questo link sull'altro dispositivo (mandatelo per messaggio o email): l'app si collega da sola al server, poi entri con il tuo nome utente.</p><input type="text" readonly value="${esc(link)}" onclick="this.select()">`,
       pulsanti: [{ testo: 'Copia link', classe: 'oro', valore: async () => { await navigator.clipboard?.writeText(link); toast('Link copiato'); return true; } }] });
   });
-  $('#suServer') && ($('#suServer').onclick = async () => {
-    const loc = LS.get('copioneLocale');
-    if (await conferma('Carica sul server', `<p>Il copione del server viene sostituito da quello locale (${loc.blocchi.length} blocchi). Lo storico del server lo conserva comunque.</p>`, 'Carica')) esegui([{ op: 'copione.importa', copione: loc }]);
-  });
+  $('#cambiaC') && ($('#cambiaC').onclick = () => elencoCopioni());
+  $('#rinC') && ($('#rinC').onclick = async () => (await modulo('copioni')).gestisciCopione('rinomina'));
+  $('#eliC') && ($('#eliC').onclick = async () => (await modulo('copioni')).gestisciCopione('elimina'));
+  if ($('#compagnia')) modulo('copioni').then((m) => m.compagnia($('#compagnia')));
   $$('[data-x]', v).forEach((b) => (b.onclick = () => esporta(b.dataset.x)));
   $$('[data-come]', v).forEach((b) => (b.onclick = () => { LS.set('vediCome', b.dataset.come); toast(b.dataset.come ? 'Ora vedi le sezioni di: ' + RUOLI[b.dataset.come].nome : 'Vedi di nuovo tutto'); vai('altro'); }));
   clearInterval(timerAccessi);
-  if ($('#accessi')) { pannelloAccessi(); timerAccessi = setInterval(() => (A.vista === 'altro' && !$('dialog[open]') ? pannelloAccessi() : null), 6000); }
+  if ($('#accessi')) pannelloAccessi();
 }
 
-// ----------------------------------------------------------------- accessi (admin)
-async function pannelloAccessi() {
+// ----------------------------------------------------------------- accessi (admin): account e ruolo di compagnia
+// (il ruolo dentro ogni copione si dà da «Compagnia di questo copione»)
+export async function pannelloAccessi() {
   const box = $('#accessi'); if (!box) return;
+  clearInterval(timerAccessi);
+  timerAccessi = setInterval(() => ((A.vista === 'altro' || A.vista === 'copioni') && $('#accessi') && !$('dialog[open]') ? pannelloAccessi() : clearInterval(timerAccessi)), 6000);
   let rich = [], ut = [];
   try { [rich, ut] = await Promise.all([A.store.richieste(), A.store.utenti()]); } catch (e) { if (box.isConnected) box.innerHTML = `<h2>🔑 Accessi</h2><p class="nota-dim">${esc(e.message)}</p>`; return; }
-  if (!box.isConnected || document.activeElement?.id === 'codIn' && $('#codIn').value) return; // vista cambiata, o stai scrivendo il codice
-  const ruoliOpz = (sel) => Object.entries(RUOLI).map(([k, r]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(r.nome)}</option>`).join('');
+  if (!box.isConnected || (document.activeElement?.id === 'codIn' && $('#codIn').value) || box.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; // vista cambiata, o stai scrivendo
+  const ruoliOpz = (sel) => Object.entries(RUOLI_GLOBALI).map(([k, r]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(r.nome)}</option>`).join('');
+  const qui = A.doc && A.store.c && A.regia;
   box.innerHTML = `<h2>🔑 Accessi</h2>
-    <div class="riga"><input type="text" id="codIn" inputmode="numeric" maxlength="6" placeholder="Codice a 6 cifre" style="max-width:170px;font-size:20px;letter-spacing:.15em"><select id="ruoloIn" style="max-width:170px">${ruoliOpz('attore')}</select><button class="btn oro" id="approva">Approva</button></div>
+    <p class="nota-dim">Ogni persona ha un account suo. <b>Admin</b> e <b>Regia della compagnia</b> vedono tutti i copioni; i <b>Membri</b> solo quelli in cui li inviti.</p>
+    <div class="riga"><input type="text" id="codIn" inputmode="numeric" maxlength="6" placeholder="Codice a 6 cifre" style="max-width:170px;font-size:20px;letter-spacing:.15em"><select id="ruoloIn" style="max-width:190px">${ruoliOpz('membro')}</select><button class="btn oro" id="approva">Approva</button></div>
+    ${qui ? `<label class="toggle" style="margin-top:6px"><input type="checkbox" id="invQui"> invitalo anche in «${esc(A.doc.produzione?.titolo || A.doc.titolo)}» come <select id="ruoloQui" style="width:auto;margin-left:4px">${RUOLI_COPIONE.map((r) => `<option value="${r}" ${r === 'attore' ? 'selected' : ''}>${esc(RUOLI[r].nome)}</option>`).join('')}</select></label>` : ''}
     <h3>In attesa (${rich.length})</h3>
-    <div class="lista">${rich.map((r) => `<div class="voce attesa"><div class="testa-voce"><b>${esc(r.nome)}</b> <span class="nota-dim">@${esc(r.utente)}</span>${r.ruoloPrima ? `<span class="tag">era ${esc(RUOLI[r.ruoloPrima]?.nome)}</span>` : ''}<span class="quando">${quando(r.ts)}</span></div>
+    <div class="lista">${rich.map((r) => `<div class="voce attesa"><div class="testa-voce"><b>${esc(r.nome)}</b> <span class="nota-dim">@${esc(r.utente)}</span>${r.ruoloPrima ? `<span class="tag">era ${esc(RUOLI_GLOBALI[r.ruoloPrima]?.nome)}</span>` : ''}<span class="quando">${quando(r.ts)}</span></div>
       <div class="riga" style="margin-top:6px"><button class="btn piccolo" data-usa="${r.codice}">Ho il codice: inseriscilo</button><button class="btn piccolo rosso" data-rif="${r.codice}">Rifiuta</button></div></div>`).join('') || '<p class="nota-dim">Nessuna richiesta.</p>'}</div>
-    <h3>Utenti (${ut.length})</h3>
+    <h3>Account (${ut.length})</h3>
     <div class="lista">${ut.map((u) => `<div class="voce"><div class="testa-voce"><b>${esc(u.nome)}</b> <span class="nota-dim">@${esc(u.utente)}</span>${u.revocato ? '<span class="tag rosso">revocato</span>' : ''}<span class="quando">${u.ultimoAccesso ? 'ultimo accesso ' + quando(u.ultimoAccesso) : ''}</span></div>
-      <div class="riga" style="margin-top:6px"><select data-ruolo="${esc(u.utente)}" style="max-width:170px">${ruoliOpz(u.ruolo)}</select><button class="btn piccolo" data-pers="${esc(u.utente)}">🎭 Personaggi${u.pers.length ? ' (' + u.pers.length + ')' : ''}</button>${u.utente !== A.io.utente && !u.revocato ? `<button class="btn piccolo rosso" data-revoca="${esc(u.utente)}">Revoca</button>` : ''}<span class="nota-dim">${u.dispositivi} dispositiv${u.dispositivi === 1 ? 'o' : 'i'}</span></div></div>`).join('')}</div>
+      ${u.copioni?.length ? `<p class="nota-dim" style="margin:4px 0">${u.copioni.map((c) => `${esc(c.titolo)} <i>(${esc(RUOLI[c.ruolo]?.nome || c.ruolo)})</i>`).join(' · ')}</p>` : ''}
+      <div class="riga" style="margin-top:6px"><select data-ruolo="${esc(u.utente)}" style="max-width:190px">${ruoliOpz(u.ruolo)}</select>${u.utente !== A.io.utente && !u.revocato ? `<button class="btn piccolo rosso" data-revoca="${esc(u.utente)}">Revoca</button>` : ''}<span class="nota-dim">${u.dispositivi} dispositiv${u.dispositivi === 1 ? 'o' : 'i'}</span></div></div>`).join('')}</div>
     <p class="nota-dim">Per non far entrare chi non conosci: approva solo i codici che ti vengono detti di persona o al telefono.</p>`;
   $('#approva').onclick = async () => {
     const codice = $('#codIn').value.trim(); if (!/^\d{6}$/.test(codice)) return toast('Il codice è di 6 cifre', true);
-    try { const r = await A.store.approva(codice, $('#ruoloIn').value, []); toast(`✔ ${r.nome} entra come ${RUOLI[r.ruolo].nome}`); pannelloAccessi(); } catch (e) { toast(e.message, true); }
+    const inv = $('#invQui')?.checked;
+    try { const r = await A.store.approva(codice, $('#ruoloIn').value, inv ? A.store.c : null, inv ? $('#ruoloQui').value : null); toast(`✔ ${r.nome} entra come ${RUOLI_GLOBALI[r.ruolo].nome}${inv ? ' ed è nel copione' : ''}`); pannelloAccessi(); if (inv && $('#compagnia')) modulo('copioni').then((m) => m.compagnia($('#compagnia'))); } catch (e) { toast(e.message, true); }
   };
   box.onclick = async (e) => {
     const u = e.target.closest('[data-usa]'); if (u) { $('#codIn').value = ''; $('#codIn').focus(); toast('Scrivi il codice che ti ha detto'); }
     const r = e.target.closest('[data-rif]'); if (r && await conferma('Rifiuta', '<p>Rifiutare la richiesta?</p>', 'Rifiuta', 'rosso')) { await A.store.rifiuta(r.dataset.rif); pannelloAccessi(); }
     const rv = e.target.closest('[data-revoca]'); if (rv && await conferma('Revoca accesso', `<p>${esc(rv.dataset.revoca)} viene scollegato da tutti i dispositivi.</p>`, 'Revoca', 'rosso')) { await A.store.modificaUtente({ utente: rv.dataset.revoca, revoca: true }); pannelloAccessi(); }
-    const pp = e.target.closest('[data-pers]'); if (pp) {
-      const att = ut.find((x) => x.utente === pp.dataset.pers);
-      const scelti = await finestra({ titolo: 'Personaggi di ' + esc(att.nome), html: `<div class="azioni">${A.doc.personaggi.map((p) => `<label class="toggle"><input type="checkbox" value="${p.id}" ${att.pers.includes(p.id) ? 'checked' : ''}> ${esc(p.sigla)}</label>`).join('')}</div>`,
-        pulsanti: [{ testo: 'Annulla', valore: null }, { testo: 'Salva', classe: 'oro', valore: (d) => [...d.querySelectorAll('input:checked')].map((x) => x.value) }] });
-      if (scelti) { await A.store.modificaUtente({ utente: att.utente, pers: scelti }); pannelloAccessi(); }
-    }
   };
-  box.onchange = async (e) => { const s = e.target.closest('[data-ruolo]'); if (s) { try { await A.store.modificaUtente({ utente: s.dataset.ruolo, ruolo: s.value }); toast('Ruolo aggiornato'); } catch (er) { toast(er.message, true); pannelloAccessi(); } } };
+  box.onchange = async (e) => { const s = e.target.closest('[data-ruolo]'); if (s) { try { await A.store.modificaUtente({ utente: s.dataset.ruolo, ruolo: s.value }); toast('Ruolo di compagnia aggiornato'); } catch (er) { toast(er.message, true); } pannelloAccessi(); } };
 }
 
 // ----------------------------------------------------------------- import / export

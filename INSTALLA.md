@@ -111,7 +111,6 @@ Qui il server tiene l'elenco di chi può entrare.
 | Text | `GITHUB_OWNER` | `galimbertip` |
 | Text | `GITHUB_REPO` | `Sipario-dati` |
 | Text | `GITHUB_BRANCH` | `main` |
-| Text | `PERCORSO` | `copione.json` |
 | Text | `ADMIN_UTENTE` | `paolo` |
 | Text | `ORIGINI` | `https://galimbertip.github.io` |
 | **Secret** | `GITHUB_TOKEN` | il token della Parte 2 (`github_pat_…`) |
@@ -141,10 +140,13 @@ Apri nel browser il tuo indirizzo SERVER con `/api/info` alla fine, per esempio:
    - **Nome utente:** `paolo` (deve essere uguale ad `ADMIN_UTENTE`)
    - spunta **sono l'admin**
    - **Chiave segreta dell'admin:** la tua CHIAVE ADMIN
-6. Clicca **Chiedi l'accesso**. Sei dentro: il copione sul server è ancora vuoto.
-7. Vai su **⚙ Altro** → **⬆ Importa** → scegli il file Word del copione (`.docx`) → **Importa**.
+6. Clicca **Chiedi l'accesso**. Sei dentro e vedi **📚 I miei copioni**, ancora vuoto.
+7. Clicca **＋ Nuovo copione**, scrivi il titolo (es. `Nozze di sangue`) e conferma: il copione si apre.
+8. Vai su **⚙ Altro** → **⬆ Importa** → scegli il file Word del copione (`.docx`) → **Importa**.
 
-✅ **Cosa devi vedere:** nella scheda **📜 Copione** c'è tutto il testo, e in alto a destra c'è un pallino **verde** (collegato al server).
+✅ **Cosa devi vedere:** nella scheda **📜 Copione** c'è tutto il testo, e in alto a destra c'è un pallino **verde** (collegato al server). Tocca il titolo in alto per tornare all'elenco dei copioni.
+
+ℹ️ Nel repo dati trovi `indice.json` (l'elenco dei copioni, con chi è invitato e con che ruolo) e la cartella `copioni/`, un file per copione con tutto il suo storico.
 
 ---
 
@@ -160,10 +162,16 @@ Apri nel browser il tuo indirizzo SERVER con `/api/info` alla fine, per esempio:
 
 ## PARTE 8 · Far entrare gli altri (quando vorrai)
 
+Ognuno ha **il suo account**. I ruoli sono su due livelli:
+- **in compagnia** (lo scegli tu quando approvi): *Admin*, *Regia della compagnia* (vede e gestisce **tutti** i copioni, approva quelli nuovi) oppure *Membro* (vede solo i copioni in cui è invitato);
+- **in ogni copione** (lo sceglie la regia di quel copione): *Regia*, *Tecnico*, *Attore*, *Sola lettura*, più i suoi personaggi.
+
 1. Manda il link dell'app (quello della Parte 7) alla persona.
 2. Lei scrive nome e nome utente e clicca **Chiedi l'accesso**: le compare un **codice di 6 cifre**.
-3. Lei ti dice il codice. Tu, nell'app, vai su **⚙ Altro** → **🔑 Accessi**, scrivi il codice, scegli il ruolo (es. *Regia* per il regista, *Attore* per gli attori) e clicchi **Approva**.
-4. Fatto: lei è dentro, con i permessi del ruolo che hai scelto.
+3. Lei ti dice il codice. Tu, nell'app, apri **🔑 Accessi** (in **📚 I miei copioni**, oppure in **⚙ Altro**), scrivi il codice, scegli il ruolo in compagnia (es. *Regia della compagnia* per il regista, *Membro* per attori e tecnici) e clicchi **Approva**. Se hai un copione aperto puoi spuntare «invitalo anche in questo copione come…».
+4. Per invitarla in un copione: apri il copione → **⚙ Altro** → **👥 Compagnia di questo copione** → **＋ Invita una persona**, scegli ruolo e personaggi.
+
+Chi è *Membro* può creare un copione suo: resta **in attesa** (lo vede solo lui) finché la regia della compagnia non lo approva da **📚 I miei copioni → ⏳ Da approvare**.
 
 ---
 

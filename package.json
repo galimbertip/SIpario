@@ -1,12 +1,12 @@
 {
   "name": "sipario",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Sipario — il teatro in un'app: copione di regia, prova a voci, pianta · GPverse, Paolo Galimberti",
   "author": "GPverse — Paolo Galimberti",
   "type": "module",
   "scripts": {
-    "test": "node test/model.test.mjs && node test/formato.test.mjs && node test/export.test.mjs && node test/docx.test.mjs && node test/worker.test.mjs && node test/annulla.test.mjs && node test/pianta.test.mjs",
+    "test": "node test/model.test.mjs && node test/formato.test.mjs && node test/export.test.mjs && node test/docx.test.mjs && node test/worker.test.mjs && node test/annulla.test.mjs && node test/pianta.test.mjs && node test/ruoli.test.mjs",
     "server-finto": "node test/server-finto.mjs",
     "build-worker": "npx esbuild worker/src/index.js --bundle --format=esm --platform=neutral --outfile=worker/dist/sipario-worker.js",
     "pubblica-worker": "cd worker && npx wrangler deploy"

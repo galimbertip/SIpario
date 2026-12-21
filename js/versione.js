@@ -3,11 +3,23 @@
 // A ogni rilascio aggiornare: VERSIONE, STORIA e CHANGELOG.md
 // All'avvio l'app confronta VERSIONE con l'ultima vista sul dispositivo e mostra le novità.
 
-export const VERSIONE = 'V.0.1.0';
+export const VERSIONE = 'V.0.2.0';
 export const NOME = 'Sipario';
 export const MARCHIO = 'GPverse';
 
 export const STORIA = [
+  {
+    versione: 'V.0.2.0', data: '2026-12-21', titolo: 'Ognuno il suo account, tanti copioni',
+    novita: [
+      '📚 I miei copioni: ognuno entra con il suo account e trova i copioni in cui è invitato, con il suo ruolo in ognuno (puoi essere attore in uno e regia in un altro)',
+      'Admin e Regia della compagnia vedono tutti i copioni; chi non lo è può creare un copione, che resta in attesa finché la regia non lo approva',
+      '👥 Compagnia di questo copione (in Altro): la regia invita le persone, sceglie il loro ruolo e i loro personaggi',
+      'Note riservate: quando scrivi una nota scegli chi la vede: 👥 tutti, 🎬 solo la regia, 🔒 solo tu. Le note che non puoi vedere non arrivano nemmeno sul tuo telefono',
+      'Le impostazioni della Prova (voci, velocità, modalità) seguono il tuo account su ogni dispositivo; la chiave ElevenLabs resta solo dove l\'hai messa',
+      'Tocca il titolo in alto per tornare all\'elenco dei copioni',
+      'Serve aggiornare il portinaio (Cloudflare Worker): vedi INSTALLA.md',
+    ],
+  },
   {
     versione: 'V.0.1.0', data: '2026-12-20', titolo: 'Prima versione: tutto il teatro in un\'app sola',
     novita: [

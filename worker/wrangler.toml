@@ -11,9 +11,8 @@ id = "INCOLLA_QUI_ID_KV"
 
 [vars]
 GITHUB_OWNER = "galimbertip"
-GITHUB_REPO = "Sipario-dati"   # repo PRIVATO con i copioni
+GITHUB_REPO = "Sipario-dati"   # repo PRIVATO: indice.json + copioni/<id>.json
 GITHUB_BRANCH = "main"
-PERCORSO = "copione.json"
 ADMIN_UTENTE = "paolo"
 ORIGINI = "https://galimbertip.github.io"
 
