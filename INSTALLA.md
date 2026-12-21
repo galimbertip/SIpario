@@ -131,6 +131,9 @@ Apri nel browser il tuo indirizzo SERVER con `/api/info` alla fine, per esempio:
 
 ## PARTE 6 · Collegare l'app (prima il PC)
 
+ℹ️ L'indirizzo del server è già scritto nell'app, in `js/config.js` (`https://sipario.galimberti-p.workers.dev`). Se il tuo Worker ha proprio quell'indirizzo, salta i punti 2–4: l'app è già collegata. Se è diverso, correggilo in `js/config.js` (su GitHub: apri il file → matita ✏️ → **Commit changes**), così vale per tutti.
+
+
 1. Apri l'app sul PC: **https://galimbertip.github.io/SIpario-/** (l'indirizzo cambia se rinomini il repo)
 2. Tocca la scheda **⚙ Altro** in basso.
 3. Scorri fino a **🔌 Dove sono i dati**. Nel campo **Indirizzo del server** incolla il tuo SERVER (senza `/api/info`).

@@ -2,6 +2,7 @@
 // (c) GPverse — Paolo Galimberti
 
 import { applica, normalizza, nuovoCopione } from './model.js';
+import { SERVER } from './config.js';
 
 const LS = {
   get(k, d = null) { try { const v = localStorage.getItem('sip.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -205,7 +206,14 @@ function idb(azione, arg, negozio = 'versioni') {
   });
 }
 
+// il server è quello scritto in config.js; LS 'server' serve solo per un indirizzo diverso ("" = modalità locale scelta apposta)
+export function serverAttuale() {
+  let s = LS.get('server');
+  // chi lavorava già in modalità locale ci resta (poi può collegarsi da Altro)
+  if (s === null && LS.get('copioneLocale')) { s = ''; LS.set('server', ''); }
+  return s === '' ? null : s || SERVER || null;
+}
 export function creaStore() {
-  const url = LS.get('server');
+  const url = serverAttuale();
   return url ? new StoreRemoto(url) : new StoreLocale();
 }

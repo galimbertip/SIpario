@@ -674,10 +674,11 @@ function novita(forza = false) {
 export async function aggiornaOra() {
   toast('Aggiorno l\'app…', false, 8000);
   const file = ['./', 'index.html', 'sw.js', 'manifest.webmanifest', 'css/app.css', 'assets/icon.svg',
-    ...['app', 'viste', 'ui', 'model', 'store', 'formato', 'export', 'importa-docx', 'versione', 'firma', 'prova', 'pianta', 'pianta-svg', 'copioni'].map((f) => `js/${f}.js`)];
+    ...['app', 'viste', 'ui', 'model', 'store', 'formato', 'export', 'importa-docx', 'versione', 'firma', 'prova', 'pianta', 'pianta-svg', 'copioni', 'config'].map((f) => `js/${f}.js`)];
   try {
     const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update();
-    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    // solo la cache di Sipario: le altre app GPverse stanno sullo stesso indirizzo e hanno le loro
+    if (window.caches) for (const k of await caches.keys()) if (k === 'sipario' || k.startsWith('sipario-')) await caches.delete(k);
     await Promise.all(file.map((f) => fetch(f, { cache: 'reload' }).catch(() => {})));
   } catch { /* pazienza, ricarico comunque */ }
   location.replace(location.pathname + '?agg=' + Date.now());
@@ -736,6 +737,8 @@ export async function avvio() {
   const q = new URLSearchParams(location.search).get('server');
   if (q && /^https:\/\/[^\s]+$/.test(q)) { LS.set('server', q.replace(/\/+$/, '')); history.replaceState(null, '', location.pathname); }
   A.store = creaStore();
+  // chiede al browser di non buttare via i dati di Sipario (accesso, copie offline) quando fa pulizia
+  navigator.storage?.persist?.().catch(() => {});
   statoRete('');
   disegnaTestata();
   if (A.store.tipo === 'remoto' && !A.store.io) { A.doc = null; return viste.accesso($('#vista')); }
@@ -795,7 +798,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'nuovaProva') { await nuovaProva(); pianificaSync(); }
   if (a === 'chiudiProva') { if (await conferma('Chiudi la prova', '<p>La prova resta nel diario con tutte le sue modifiche.</p>', 'Chiudi prova')) { await esegui([{ op: 'prova.chiudi' }]); pianificaSync(); } }
   if (a === 'importa') { vai('altro'); viste.importa(); }
-  if (a === 'locale') { LS.del('server'); location.reload(); }
+  if (a === 'locale') { LS.set('server', ''); location.reload(); }
 });
 $('#schede').onclick = (e) => { const b = e.target.closest('[data-vista]'); if (b) vai(b.dataset.vista); };
 $('#versione').onclick = () => novita(true);

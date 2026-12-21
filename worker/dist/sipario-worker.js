@@ -662,7 +662,7 @@ function applicaDentro(docIn, ops, ctx) {
 }
 
 // js/versione.js
-var VERSIONE = "V.0.2.0";
+var VERSIONE = "V.0.2.1";
 
 // worker/src/index.js
 var FIRMA = "GPverse \u2014 Paolo Galimberti \xB7 Sipario";

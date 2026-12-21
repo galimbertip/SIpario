@@ -2,6 +2,11 @@
 
 Schema versioni: **V.major.minor.patch**. Le stesse note sono in `js/versione.js` e l'app le mostra all'avvio dopo un aggiornamento.
 
+## V.0.2.1 — 2026-12-21 — Il server non si perde più
+- Nuovo `js/config.js` con l'indirizzo del Worker della compagnia (`https://sipario.galimberti-p.workers.dev`): l'app si collega da sola su ogni dispositivo. `LS 'server'` resta solo per un indirizzo diverso; `""` = modalità locale scelta apposta. Chi aveva un copione locale e nessun server resta in locale.
+- `navigator.storage.persist()` all'avvio, per non far cancellare accesso e copie offline dal browser.
+- `aggiornaOra()` cancella solo le cache `sipario*`: le app GPverse condividono l'origine `galimbertip.github.io` e prima si cancellavano a vicenda le copie offline.
+
 ## V.0.2.0 — 2026-12-21 — Ognuno il suo account, tanti copioni
 - **Multi-copione**: nel repo dati `indice.json` (copioni, creatore, stato, membri con ruolo e personaggi) e `copioni/<id>.json` (uno per copione, con il suo storico). Immagini in `assets/<copione>/`. Variabile `PERCORSO` non più usata.
 - **Ruoli su due livelli**: in compagnia (`RUOLI_GLOBALI`: admin, regia = istituzionali; membro) e nel copione (`RUOLI_COPIONE`: regia, tecnico, attore, lettore). `ruoloNelCopione()` in `js/model.js`: gli istituzionali vedono tutto; chi crea un copione ne fa la regia; un copione `attesa` lo vedono solo creatore e istituzionali.

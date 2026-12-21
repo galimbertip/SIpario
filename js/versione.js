@@ -3,11 +3,20 @@
 // A ogni rilascio aggiornare: VERSIONE, STORIA e CHANGELOG.md
 // All'avvio l'app confronta VERSIONE con l'ultima vista sul dispositivo e mostra le novità.
 
-export const VERSIONE = 'V.0.2.0';
+export const VERSIONE = 'V.0.2.1';
 export const NOME = 'Sipario';
 export const MARCHIO = 'GPverse';
 
 export const STORIA = [
+  {
+    versione: 'V.0.2.1', data: '2026-12-21', titolo: 'Il server non si perde più',
+    novita: [
+      'L\'indirizzo del server della compagnia è scritto dentro l\'app: ogni dispositivo è collegato da solo, senza link da mandare, e nessun aggiornamento lo può far perdere',
+      'Sipario chiede al browser di tenere i suoi dati (accesso e copie offline) anche quando fa pulizia',
+      '«Forza aggiornamento» ora svuota solo la cache di Sipario, non quelle delle altre app GPverse',
+      'Chi usava la modalità locale ci resta; per collegarsi al server: Altro → Collega al server',
+    ],
+  },
   {
     versione: 'V.0.2.0', data: '2026-12-21', titolo: 'Ognuno il suo account, tanti copioni',
     novita: [

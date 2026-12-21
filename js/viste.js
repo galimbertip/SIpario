@@ -5,7 +5,8 @@ import { A, fai, esegui, vai, disegna, differenze, htmlBlocco, nuovaProva, testo
 import { VERSIONE } from './versione.js';
 import { FIRMA, decodificaFirma, firmaIntegra } from './firma.js';
 import { blocco, personaggio, dove, RUOLI, RUOLI_GLOBALI, RUOLI_COPIONE, RUOLI_TROUPE, titoliDiCoda, TIPI_NOTA } from './model.js';
-import { LS, StoreRemoto } from './store.js';
+import { LS, StoreRemoto, serverAttuale } from './store.js';
+import { SERVER } from './config.js';
 import { leggiGpc } from './formato.js';
 import { leggiDocx } from './importa-docx.js';
 import { documentoWord, testoGobbo, jsonGobbo, gpc, backup, testoTitoliDiCoda } from './export.js';
@@ -252,7 +253,8 @@ export function altro(v) {
     ${A.store.tipo === 'remoto' && admin && A.versioneServer && confrontaVersioni(A.versioneServer, VERSIONE) < 0 ? `<div class="scheda" style="border-color:var(--acc2)"><h2>🛠 Il portinaio è da aggiornare</h2><p>Il server (Cloudflare Worker) è alla <b>${esc(A.versioneServer)}</b>, l'app alla ${VERSIONE}. Finché non lo aggiorni, «I miei copioni» e i ruoli per copione non funzionano. Come fare: <a href="${REPO}/blob/main/INSTALLA.md#aggiornare-il-portinaio" target="_blank" rel="noopener">guida, 2 minuti</a>.</p></div>` : ''}
     <div class="scheda"><h2>🔌 Dove sono i dati</h2>
       <p class="nota-dim">${A.store.tipo === 'remoto' ? 'Server: <b>' + esc(A.store.url) + '</b> (copione nel repo GitHub privato, ogni salvataggio è una versione).' : 'Modalità locale: il copione è salvato solo in questo browser. Fai backup ogni tanto.'}</p>
-      <label class="campo">Indirizzo del server (Cloudflare Worker)</label><input type="url" id="srv" value="${esc(LS.get('server', ''))}" placeholder="https://sipario.tuonome.workers.dev">
+      <label class="campo">Indirizzo del server (Cloudflare Worker)</label><input type="url" id="srv" value="${esc(serverAttuale() || '')}" placeholder="${esc(SERVER || 'https://sipario.tuonome.workers.dev')}">
+      <p class="nota-dim">${SERVER ? `Il server della compagnia è scritto nell'app (<b>${esc(SERVER)}</b>): tutti i dispositivi sono collegati da soli e un aggiornamento non lo fa perdere.` : ''}</p>
       <div class="riga" style="margin-top:8px"><button class="btn blu" id="colleg">Collega al server</button>${A.store.tipo === 'remoto' ? '<button class="btn" id="altroDisp">📱 Collega un altro dispositivo</button>' : ''}${A.store.tipo === 'remoto' ? '<button class="btn" data-azione="locale">Passa alla modalità locale</button>' : ''}
 </div></div>
 
@@ -274,7 +276,7 @@ export function altro(v) {
   $('#imp') && ($('#imp').onclick = () => importa());
   $('#colleg').onclick = async () => {
     const url = $('#srv').value.trim().replace(/\/+$/, ''); if (!/^https:\/\//.test(url)) return toast('Serve un indirizzo https://', true);
-    try { const info = await new StoreRemoto(url).info(); if (!info.configurato) toast('Server raggiungibile ma non configurato (token o KV mancanti)', true, 5000); LS.set('server', url); location.reload(); }
+    try { const info = await new StoreRemoto(url).info(); if (!info.configurato) toast('Server raggiungibile ma non configurato (token o KV mancanti)', true, 5000); if (url === SERVER) LS.del('server'); else LS.set('server', url); location.reload(); }
     catch (e) { toast('Server non raggiungibile: ' + e.message, true, 5000); }
   };
   $('#altroDisp') && ($('#altroDisp').onclick = async () => {
