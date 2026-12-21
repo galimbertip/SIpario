@@ -5,7 +5,8 @@
 
 import { A, apriCopione, elencoCopioni } from './app.js';
 import { RUOLI, RUOLI_GLOBALI, RUOLI_COPIONE } from './model.js';
-import { LS, PREF_SINCRONIZZATE } from './store.js';
+import { LS, PREF_SINCRONIZZATE, StoreRemoto } from './store.js';
+import { SERVER } from './config.js';
 import { $, $$, esc, toast, quando, finestra, conferma, chiediTesto } from './ui.js';
 
 // ---------------------------------------------------------------- elenco
@@ -15,7 +16,17 @@ export async function elenco(v) {
   try { lista = await A.store.copioni(); }
   catch (e) {
     if (e.codice === 401) return (await import('./viste.js')).accesso(v);
-    if (e.codice === 404) { v.innerHTML = '<div class="scheda vuoto"><h2>🛠 Il portinaio è da aggiornare</h2><p>Il server (Cloudflare Worker) è di una versione precedente e non conosce ancora «I miei copioni». Aggiornalo seguendo INSTALLA.md → «Aggiornare il portinaio» (2 minuti).</p></div>'; return; }
+    if (e.codice === 404) {
+      // questo dispositivo usa un indirizzo salvato a mano, diverso da quello della compagnia: se quello della compagnia è aggiornato, torno lì da solo
+      const diverso = SERVER && A.store.url !== SERVER.replace(/\/+$/, '');
+      if (diverso) {
+        try { const i = await new StoreRemoto(SERVER).info(); if (i.multicopione) { LS.del('server'); LS.del('sessione'); toast('Torno al server della compagnia: rifai l\'accesso una volta', false, 5000); setTimeout(() => location.reload(), 1200); return; } } catch { /* non raggiungibile: lo dico sotto */ }
+      }
+      v.innerHTML = `<div class="scheda vuoto"><h2>🛠 Il portinaio è da aggiornare</h2><p>Questo dispositivo è collegato a <b>${esc(A.store.url)}</b>, che è di una versione precedente e non conosce ancora «I miei copioni».</p>
+        ${diverso ? `<p>Il server della compagnia è <b>${esc(SERVER)}</b>.</p><button class="btn oro" id="usaComp">Usa il server della compagnia</button>` : '<p>Aggiornalo seguendo INSTALLA.md → «Aggiornare il portinaio» (2 minuti).</p>'}</div>`;
+      $('#usaComp') && ($('#usaComp').onclick = () => { LS.del('server'); LS.del('sessione'); location.reload(); });
+      return;
+    }
     v.innerHTML = `<div class="scheda vuoto"><h2>Server non raggiungibile</h2><p>${esc(e.message)}</p><button class="btn" id="rip">Riprova</button></div>`;
     $('#rip').onclick = () => elenco(v); return;
   }

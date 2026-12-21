@@ -2,6 +2,9 @@
 
 Schema versioni: **V.major.minor.patch**. Le stesse note sono in `js/versione.js` e l'app le mostra all'avvio dopo un aggiornamento.
 
+## V.0.2.2 — 2026-12-21 — Torna da solo al server giusto
+- Se `/api/copioni` risponde 404 e il dispositivo usa un indirizzo salvato a mano diverso da `config.js`, l'app prova il server della compagnia: se è multi-copione toglie l'indirizzo salvato e la vecchia sessione e ricarica. Altrimenti mostra l'indirizzo in uso e il pulsante «Usa il server della compagnia».
+
 ## V.0.2.1 — 2026-12-21 — Il server non si perde più
 - Nuovo `js/config.js` con l'indirizzo del Worker della compagnia (`https://sipario.galimberti-p.workers.dev`): l'app si collega da sola su ogni dispositivo. `LS 'server'` resta solo per un indirizzo diverso; `""` = modalità locale scelta apposta. Chi aveva un copione locale e nessun server resta in locale.
 - `navigator.storage.persist()` all'avvio, per non far cancellare accesso e copie offline dal browser.

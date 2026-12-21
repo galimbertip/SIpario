@@ -3,11 +3,18 @@
 // A ogni rilascio aggiornare: VERSIONE, STORIA e CHANGELOG.md
 // All'avvio l'app confronta VERSIONE con l'ultima vista sul dispositivo e mostra le novità.
 
-export const VERSIONE = 'V.0.2.1';
+export const VERSIONE = 'V.0.2.2';
 export const NOME = 'Sipario';
 export const MARCHIO = 'GPverse';
 
 export const STORIA = [
+  {
+    versione: 'V.0.2.2', data: '2026-12-21', titolo: 'Torna da solo al server giusto',
+    novita: [
+      'Se un dispositivo era collegato a mano a un server vecchio, Sipario se ne accorge e torna al server della compagnia (basta rifare l\'accesso una volta)',
+      'Altrimenti mostra a quale indirizzo è collegato, con il pulsante «Usa il server della compagnia»',
+    ],
+  },
   {
     versione: 'V.0.2.1', data: '2026-12-21', titolo: 'Il server non si perde più',
     novita: [
