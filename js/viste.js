@@ -8,7 +8,8 @@ import { blocco, personaggio, dove, RUOLI, RUOLI_GLOBALI, RUOLI_COPIONE, RUOLI_T
 import { LS, StoreRemoto, serverAttuale } from './store.js';
 import { SERVER } from './config.js';
 import { leggiGpc } from './formato.js';
-import { leggiDocx } from './importa-docx.js';
+import { leggiDocx, apriDocx } from './importa-docx.js';
+import { righeDaParagrafi, righeDaTesto, eGpc } from './analisi.js';
 import { documentoWord, testoGobbo, jsonGobbo, gpc, backup, testoTitoliDiCoda } from './export.js';
 import { $, $$, esc, ricco, toast, quando, dataIt, giorno, finestra, conferma, chiediTesto, diffParole, scarica, leggiFile, nomeFile } from './ui.js';
 
@@ -242,7 +243,7 @@ export function altro(v) {
         <button class="btn" data-x="backup">💾 Backup completo (.json)</button>
       </div><p class="nota-dim">Il Gobbo Digitale accetta .txt, .pdf, .docx e .json: il .txt è il più sicuro, oppure il Word attori.</p></div>
 
-    ${R ? `<div class="scheda"><h2>⬆ Importa</h2><p class="nota-dim">Sostituisce il copione (il diario resta). File: Word <b>.docx</b> (anche scaricato da Google Docs: File → Scarica → Microsoft Word), .json di Sipario, oppure testo .gpc / .txt.</p><button class="btn" id="imp">Importa un copione</button></div>` : ''}
+    ${R ? `<div class="scheda"><h2>⬆ Importa</h2><p class="nota-dim">Sostituisce il copione (il diario resta). Va bene un copione <b>in qualunque impaginazione</b>: 🪄 lo riscrivo nel formato di Sipario e ti chiedo i punti dubbi. File: Word <b>.docx</b> (anche da Google Docs: File → Scarica → Microsoft Word), testo .txt / .gpc, .json di Sipario; oppure incolla il testo.</p><div class="riga"><button class="btn oro" id="imp">📂 Importa un file</button><button class="btn" id="impTesto">📋 Incolla il testo</button></div></div>` : ''}
 
     ${A.io?.ruoloGlobale === 'admin' && A.store.tipo === 'remoto' ? '<div class="scheda" id="accessi"><h2>🔑 Accessi</h2><p class="nota-dim">Carico…</p></div>' : ''}
 
@@ -274,6 +275,7 @@ export function altro(v) {
   $('#nov').onclick = (e) => { e.preventDefault(); $('#versione').click(); };
   $('#forzaAgg').onclick = async (e) => { e.preventDefault(); (await import('./app.js')).aggiornaOra(); };
   $('#imp') && ($('#imp').onclick = () => importa());
+  $('#impTesto') && ($('#impTesto').onclick = () => importaTesto());
   $('#colleg').onclick = async () => {
     const url = $('#srv').value.trim().replace(/\/+$/, ''); if (!/^https:\/\//.test(url)) return toast('Serve un indirizzo https://', true);
     try { const info = await new StoreRemoto(url).info(); if (!info.configurato) toast('Server raggiungibile ma non configurato (token o KV mancanti)', true, 5000); if (url === SERVER) LS.del('server'); else LS.set('server', url); location.reload(); }
@@ -336,18 +338,38 @@ export async function importa() {
   const f = await leggiFile('.docx,.json,.gpc,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/json,text/plain', 'buffer'); if (!f) return;
   const byte = new Uint8Array(f.dati);
   const testo = () => new TextDecoder().decode(byte);
-  let nuovo;
+  let nuovo = null, righe = null;
   try {
-    if (byte[0] === 0x50 && byte[1] === 0x4b) nuovo = await leggiDocx(f.dati);                // Word (.docx), anche da Google Docs
-    else if (byte[0] === 0x25 && byte[1] === 0x50) throw new Error('i PDF non si importano: da Google Docs scarica in formato Word (.docx)');
+    if (byte[0] === 0x50 && byte[1] === 0x4b) { // Word (.docx), anche da Google Docs
+      const w = await apriDocx(f.dati);
+      if (w.daSipario) nuovo = await leggiDocx(f.dati); // esportato da Sipario: è già nel nostro formato
+      else righe = righeDaParagrafi(w.paragrafi);
+    }
+    else if (byte[0] === 0x25 && byte[1] === 0x50) throw new Error('i PDF non si importano: da Google Docs scarica in formato Word (.docx), oppure copia il testo e usa «Incolla il testo»');
     else if (/^\s*\{/.test(testo().slice(0, 50))) { nuovo = JSON.parse(testo()); if (!Array.isArray(nuovo.blocchi)) throw new Error('non è un copione di Sipario'); }
-    else if (byte.slice(0, 2000).some((x) => x === 0)) throw new Error('formato non riconosciuto (usa .docx, .json, .gpc o .txt)');
-    else nuovo = leggiGpc(testo());
+    else if (byte.slice(0, 2000).some((x) => x === 0)) throw new Error('formato non riconosciuto (usa .docx, .txt, .gpc o .json)');
+    else if (eGpc(testo())) nuovo = leggiGpc(testo()); // già nel formato GPverse
+    else righe = righeDaTesto(testo());
   } catch (e) { return toast('Import non riuscito: ' + e.message, true, 6000); }
-  if (!nuovo.blocchi.some((b) => b.tipo === 'battuta')) return toast('Nel file non ho trovato battute: niente da importare. Per un testo usa il formato "RUOLO: battuta" (vedi FORMATO.md).', true, 7000);
+  if (righe) return formattaEImporta(righe, f.nome);
+  if (!nuovo.blocchi.some((b) => b.tipo === 'battuta')) return toast('Nel file non ho trovato battute: niente da importare.', true, 7000);
   const nb = nuovo.blocchi.filter((b) => b.tipo === 'battuta').length;
-  const ok = await conferma('Importa copione', `<p><b>${esc(nuovo.titolo || f.nome)}</b>: ${nuovo.personaggi.length} personaggi, ${nb} battute, ${nuovo.blocchi.filter((b) => b.tipo === 'quadro').length} quadri.</p><p class="nota-dim">Il copione attuale viene sostituito (resta nello storico).</p>`, 'Importa');
+  const ok = await conferma('Importa copione', `<p><b>${esc(nuovo.titolo || f.nome)}</b>: ${nuovo.personaggi.length} personaggi, ${nb} battute, ${nuovo.blocchi.filter((b) => b.tipo === 'quadro').length} quadri.</p><p class="nota-dim">È già nel formato di Sipario. Il copione attuale viene sostituito (resta nello storico).</p>`, 'Importa');
   if (ok) { await esegui([{ op: 'copione.importa', copione: nuovo }]); vai('copione'); }
+}
+export async function importaTesto() {
+  const m = await modulo('formattazione'); const t = await m.incolla(); if (!t) return;
+  if (eGpc(t)) { const nuovo = leggiGpc(t); if (await conferma('Importa copione', `<p>Il testo è già nel formato di Sipario: ${nuovo.blocchi.filter((b) => b.tipo === 'battuta').length} battute.</p>`, 'Importa')) { await esegui([{ op: 'copione.importa', copione: nuovo }]); vai('copione'); } return; }
+  return formattaEImporta(righeDaTesto(t), 'testo incollato');
+}
+// 🪄 formattazione automatica con le domande alla regia, poi import
+async function formattaEImporta(righe, nome) {
+  if (!righe.some((r) => r.t)) return toast('Il file è vuoto', true);
+  const m = await modulo('formattazione');
+  const nuovo = await m.guida(righe, nome);
+  if (!nuovo) return;
+  if (!nuovo.blocchi.some((b) => b.tipo === 'battuta')) return toast('Non ho trovato battute: niente da importare.', true, 6000);
+  await esegui([{ op: 'copione.importa', copione: nuovo }]); vai('copione'); toast('🪄 Copione formattato e importato ✓');
 }
 
 export function scaricaBackup() {

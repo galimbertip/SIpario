@@ -35,6 +35,7 @@ L'admin può controllare cosa vedono gli altri da **Altro → Vedi l'app come…
 | 📝 **Note** | regia, movimenti, luci, audio, oggetti di scena, note degli attori, agganciate alla battuta |
 | 📔 **Diario** | prove, modifiche, note e **versioni con un nome**. Da una versione si confronta e si **ripristina un solo quadro o una sola battuta** |
 | 🎟 **Produzione** | titolo, troupe, **titoli di coda** (anche a scorrimento), **locandina** con testi trascinabili, export PNG |
+| 🪄 **Formattazione automatica** | importa un copione in qualunque impaginazione (Word, testo, testo incollato) e lo riscrive nel formato di Sipario; sui punti dubbi **chiede alla regia** invece di decidere |
 | ⬇ **Uscite** | Word (attori / regia), PDF (regia con le piante), Gobbo Digitale (.txt / .json), formato GPverse `.gpc`, backup |
 | 🔑 **Accessi** | nome utente + codice a 6 cifre che l'admin approva; ruoli *admin, regia, tecnico, attore, sola lettura* |
 | 📴 **Offline** | senza rete le modifiche restano in coda e partono al ritorno; ↶ annulla l'ultima modifica |
@@ -108,6 +109,7 @@ Nessuna dipendenza, nessun passaggio di build: moduli ES nel browser, come GPver
 | file | cosa c'è |
 |---|---|
 | `js/model.js` | modello dati e **operazioni** (le stesse nel browser e nel Worker), permessi e sezioni per ruolo |
+| `js/analisi.js`, `js/formattazione.js` | 🪄 formattazione automatica: analisi del copione (pura, testata) e procedura guidata con le domande alla regia |
 | `js/copioni.js` | 📚 I miei copioni, 👥 compagnia di un copione, preferenze dell'account |
 | `js/prova.js` | 🎧 Prova: lettura a voci (caricata solo quando apri la sezione) |
 | `js/pianta.js`, `js/pianta-svg.js` | 🗺 Pianta: editor (caricato solo quando serve) e disegno SVG condiviso con copione e stampa |

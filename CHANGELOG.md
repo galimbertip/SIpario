@@ -2,6 +2,14 @@
 
 Schema versioni: **V.major.minor.patch**. Le stesse note sono in `js/versione.js` e l'app le mostra all'avvio dopo un aggiornamento.
 
+## V.0.3.0 — 2026-12-31 — 🪄 Formattazione automatica dei copioni
+- Nuovo `js/analisi.js` (puro, testato in Node): da righe di testo o paragrafi di Word a copione nel formato GPverse (`.gpc`), poi `leggiGpc`. Riconosce marcatori GPverse, titoli di Word (il livello di atti e quadri si deduce dalle parole «ATTO…»/«QUADRO…/SCENA…»; il primo titolo è il titolo del copione), «Personaggi (ed interpreti)» con «NOME - interprete», alias «(come …)» e «(coro)», «Adattamento e regia: …», «di Autore», battute «RUOLO:» / «RUOLO.» / «RUOLO —» / RUOLO in grassetto (+ tab o due punti) / nome da solo sulla riga / «Ruolo:», azioni tra parentesi anche dopo il nome, paragrafi in corsivo o tra parentesi = indicazioni, prima indicazione dopo un titolo = descrizione, barrato = taglio, «(Chi c'è in scena: …)».
+- I dubbi diventano **domande** (`domande[]`), mai decisioni: etichetta che compare una volta, stesso personaggio scritto in modi diversi o con un refuso (solo se uno dei due è raro), personaggio che parla ma non è nell'elenco, alias dell'elenco (stesso personaggio o due con lo stesso interprete), riga senza nome dopo un'indicazione o un titolo, riga che sembra un'indicazione dentro una battuta, titolo dubbio, SCENE e QUADRI insieme. Finché c'è una domanda aperta le righe dubbie restano fuori e l'import non parte. Risposte per id o per gruppo (`gruppo:…`).
+- Nuovo `js/formattazione.js` (caricato solo quando serve): procedura guidata per la regia/admin con contesto, risposta probabile evidenziata ma non scelta, «stessa risposta per tutti i casi uguali», Indietro, Interrompi/Riprendi; riepilogo modificabile (titolo, autore, adattamento, nomi e interpreti), anteprima e download del `.gpc`.
+- Import: il Word esportato da Sipario (stile «Battuta») e i testi già in formato GPverse passano diretti; tutto il resto passa dalla formattazione. Nuovo «📋 Incolla il testo».
+- Verificato sul copione reale di *Nozze di sangue* (Google Docs → Word): 959 battute identiche al vecchio import, 19 dubbi, 5 risposte con «tutti i casi uguali».
+- Test: `test/analisi.test.mjs` con copioni in impaginazioni diverse (`test/copioni/`) e un Word costruito nel test.
+
 ## V.0.2.2 — 2026-12-21 — Torna da solo al server giusto
 - Se `/api/copioni` risponde 404 e il dispositivo usa un indirizzo salvato a mano diverso da `config.js`, l'app prova il server della compagnia: se è multi-copione toglie l'indirizzo salvato e la vecchia sessione e ricarica. Altrimenti mostra l'indirizzo in uso e il pulsante «Usa il server della compagnia».
 

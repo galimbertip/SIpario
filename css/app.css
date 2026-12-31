@@ -248,3 +248,28 @@ nav.schede button { min-width: 0; }
 .vis-scelta .toggle input { display: none; }
 h1 { cursor: pointer; }
 @media print { .nota.ris-privata { display: none; } }
+
+/* ================================================================ V.0.3.0: 🪄 formattazione automatica */
+.fm-numeri { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.fm-numeri div { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; }
+.fm-numeri b { display: block; font-size: 22px; color: var(--acc); }
+.fm-numeri span { font-size: 12px; color: var(--dim); }
+.fm-numeri.piccoli b { font-size: 17px; }
+.fm-domanda { font-size: 16.5px; font-weight: 600; margin: 0 0 10px; }
+.fm-contesto { background: #15121f; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 12px; font-size: 14px; max-height: 40vh; overflow: auto; }
+.fm-contesto div { padding: 3px 6px; color: var(--dim); white-space: pre-wrap; border-radius: 6px; }
+.fm-contesto div.qui { color: var(--txt); background: rgba(240,176,48,.18); outline: 1px solid var(--acc); }
+.fm-opzioni { display: flex; flex-direction: column; gap: 8px; }
+.fm-opzioni .btn { text-align: left; justify-content: flex-start; white-space: normal; }
+.fm-opzioni .btn small { opacity: .8; font-weight: 400; }
+.fm-opzioni select { width: 100%; }
+.fm-tutti { margin-top: 12px; }
+.fm-piede { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.fm-tab { max-height: 32vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.fm-tab table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.fm-tab th { position: sticky; top: 0; background: var(--panel2); text-align: left; padding: 6px; font-weight: 600; color: var(--dim); }
+.fm-tab td { padding: 4px 6px; border-top: 1px solid var(--line); }
+.fm-tab td.num { text-align: right; color: var(--dim); }
+.fm-tab input { width: 100%; padding: 4px 6px; font-size: 13.5px; }
+.fm-anteprima { background: #15121f; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 12.5px; max-height: 30vh; overflow: auto; white-space: pre-wrap; }
+.riga .cresci { min-width: 0; }

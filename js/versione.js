@@ -3,11 +3,22 @@
 // A ogni rilascio aggiornare: VERSIONE, STORIA e CHANGELOG.md
 // All'avvio l'app confronta VERSIONE con l'ultima vista sul dispositivo e mostra le novità.
 
-export const VERSIONE = 'V.0.2.2';
+export const VERSIONE = 'V.0.3.0';
 export const NOME = 'Sipario';
 export const MARCHIO = 'GPverse';
 
 export const STORIA = [
+  {
+    versione: 'V.0.3.0', data: '2026-12-31', titolo: '🪄 Formattazione automatica dei copioni',
+    novita: [
+      'Importa un copione in qualunque impaginazione (Word, testo, o testo incollato): Sipario lo riscrive da solo nel suo formato, con atti, quadri, descrizioni, battute, azioni, indicazioni di scena ed elenco dei personaggi con gli interpreti',
+      'Riconosce i modi più comuni di scrivere un copione: «RUOLO: battuta», «RUOLO. battuta», il nome in grassetto, il nome da solo sulla riga con la battuta sotto, «Ruolo:» in minuscolo, i titoli di Word, l\'elenco «Personaggi», «Adattamento e regia: …»',
+      'Quando un punto non è chiaro non decide da solo: chiede alla regia, uno alla volta, mostrando il testo intorno. Per esempio se un nome che compare una volta è un personaggio, se due nomi sono la stessa persona, di chi è una riga senza nome',
+      'Per i casi che si ripetono basta una risposta: «stessa risposta per tutti i casi uguali». Puoi tornare indietro o interrompere e riprendere',
+      'Prima di importare vedi il riepilogo: titolo, autore, personaggi e interpreti (si possono correggere) e l\'anteprima del copione formattato, che puoi anche scaricare',
+      'Nuovo pulsante «📋 Incolla il testo» in Altro → Importa',
+    ],
+  },
   {
     versione: 'V.0.2.2', data: '2026-12-21', titolo: 'Torna da solo al server giusto',
     novita: [

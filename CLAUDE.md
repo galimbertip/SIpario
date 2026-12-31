@@ -18,6 +18,8 @@ Rispondi a Paolo **in italiano**, con frasi semplici e senza gergo tecnico super
 | `index.html`, `css/app.css`, `sw.js` | guscio dell'app, stile, offline (cache `sipario`; i file nuovi vanno aggiunti alla lista in `sw.js` e in `aggiornaOra()` di `app.js`) |
 | `js/app.js` | avvio, stato `A`, sezioni per ruolo, copione, appunti, ruoli, note, sincronizzazione |
 | `js/viste.js` | accesso, diario, altro, pannello 🔑 Accessi, import/export |
+| `js/analisi.js` | 🪄 analisi di un copione in qualunque impaginazione → formato `.gpc`. **Regola di Paolo: sui dubbi non decidere mai, crea una domanda** (`chiedi()`); solo ciò che è sicuro si fa da solo |
+| `js/formattazione.js` | procedura guidata delle domande alla regia/admin, riepilogo e anteprima (caricata solo quando serve) |
 | `js/copioni.js` | 📚 I miei copioni, 👥 compagnia del copione, preferenze sincronizzate |
 | `js/prova.js` | 🎧 lettore a voci (speechSynthesis o ElevenLabs con chiave solo sul dispositivo) |
 | `js/pianta.js`, `js/pianta-svg.js` | 🗺 editor della pianta e disegno SVG condiviso con copione e stampa |

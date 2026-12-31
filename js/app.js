@@ -674,7 +674,7 @@ function novita(forza = false) {
 export async function aggiornaOra() {
   toast('Aggiorno l\'app…', false, 8000);
   const file = ['./', 'index.html', 'sw.js', 'manifest.webmanifest', 'css/app.css', 'assets/icon.svg',
-    ...['app', 'viste', 'ui', 'model', 'store', 'formato', 'export', 'importa-docx', 'versione', 'firma', 'prova', 'pianta', 'pianta-svg', 'copioni', 'config'].map((f) => `js/${f}.js`)];
+    ...['app', 'viste', 'ui', 'model', 'store', 'formato', 'export', 'importa-docx', 'versione', 'firma', 'prova', 'pianta', 'pianta-svg', 'copioni', 'config', 'analisi', 'formattazione'].map((f) => `js/${f}.js`)];
   try {
     const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update();
     // solo la cache di Sipario: le altre app GPverse stanno sullo stesso indirizzo e hanno le loro

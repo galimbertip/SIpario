@@ -51,6 +51,18 @@ MADRE+: Il coltello, il coltello…
 - Una riga che non è nessuno dei campi, subito dopo una battuta, ne è il seguito.
 - Nel copione strutturato (`.json`) ogni campo è un *blocco* con un `id` stabile: è così che note, appunti, storico e ripristini restano agganciati anche quando il testo cambia.
 
+## 🪄 Copioni scritti in altro modo
+
+Non serve scrivere il copione in questo formato: **Altro → Importa** (o **Incolla il testo**) accetta un copione in qualunque impaginazione e lo riscrive da solo così. Riconosce, tra l'altro:
+
+- `RUOLO: battuta`, `RUOLO. battuta`, `RUOLO — battuta`, `Ruolo: battuta`, il ruolo in **grassetto** (seguito da tab o da due punti), il ruolo da solo su una riga con la battuta sotto;
+- `RUOLO (entrando): …` → l'azione va nella battuta;
+- titoli di Word, `ATTO …`, `PRIMO TEMPO`, `QUADRO …`, `SCENA …`;
+- il titolo e `di Autore` in testa, `Adattamento e regia: …`, l'elenco `Personaggi` con `NOME - interprete`, `(coro)` e `(come …)`;
+- paragrafi in corsivo o tra parentesi = indicazioni di scena; la prima dopo un titolo = descrizione dell'ambiente; testo barrato = taglio.
+
+Quando qualcosa non è chiaro **non decide**: fa una domanda alla regia (o all'admin), mostrando il testo intorno. Alla fine mostra un riepilogo con titolo, personaggi, interpreti e anteprima, e solo allora importa.
+
 ## Esportazioni
 
 - **Word / PDF**: stessi stili (atto, quadro, descrizione, indicazione di scena, battuta con rientro sporgente, azione in corsivo, note di regia ombreggiate nel copione di regia).

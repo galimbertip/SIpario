@@ -58,6 +58,11 @@ export function paragrafi(xml) {
 }
 
 // ---------------------------------------------------------------- dal Word al copione
+// i paragrafi del Word e se il file è stato esportato da Sipario stesso (allora è già nel nostro formato)
+export async function apriDocx(buf) {
+  const xml = await leggiDaZip(buf, 'word/document.xml');
+  return { daSipario: /<w:pStyle w:val="Battuta"\/>/.test(xml), paragrafi: paragrafi(xml) };
+}
 export async function leggiDocx(buf) {
   const xml = await leggiDaZip(buf, 'word/document.xml');
   return copioneDaParagrafi(paragrafi(xml));
