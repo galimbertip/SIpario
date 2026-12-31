@@ -239,6 +239,7 @@ nav.schede button { min-width: 0; }
 .voce.cop { cursor: pointer; transition: border-color .15s; }
 .voce.cop:hover { border-color: var(--acc); }
 .voce.cop.ultimo { border-left: 4px solid var(--acc); }
+.cop-azioni { margin-top: 8px; gap: 6px; }
 .tag.oro { background: rgba(240,176,48,.18); color: var(--acc); border-color: var(--acc); }
 .tag.ruolo-admin, .tag.ruolo-regia { background: rgba(240,176,48,.15); color: #ffd36e; }
 .tag.ruolo-tecnico { background: rgba(106,140,255,.16); color: #a9bbff; }

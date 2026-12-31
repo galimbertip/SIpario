@@ -35,10 +35,12 @@ export async function elenco(v) {
   const vediAttesa = ist ? attesa.filter((c) => c.creatore !== io.utente) : [];
   const resto = lista.filter((c) => !vediAttesa.includes(c)).sort((a, b) => (a.titolo || '').localeCompare(b.titolo || ''));
   const inCoda = (id) => (LS.get('coda.' + id, []) || []).length;
+  const puoTogliere = (c) => c.eliminabile ?? (ist || (c.creatore === io.utente && c.stato !== 'attivo')); // ?? = portinaio vecchio
   const carta = (c) => `<div class="voce cop ${c.id === LS.get('ultimoCopione') ? 'ultimo' : ''}" data-apri="${c.id}">
       <div class="testa-voce"><b>${esc(c.titolo || 'Senza titolo')}</b><span class="tag ruolo-${c.ruolo}">${esc(RUOLI[c.ruolo]?.nome || c.ruolo)}</span>
         ${c.stato !== 'attivo' ? '<span class="tag oro">⏳ in attesa di approvazione</span>' : ''}${inCoda(c.id) ? `<span class="tag">📴 ${inCoda(c.id)} da inviare</span>` : ''}
         <span class="quando">${c.nMembri} in compagnia</span></div>
+      ${c.gestisce || puoTogliere(c) ? `<div class="riga cop-azioni">${c.gestisce ? `<button class="btn piccolo" data-rinomina="${c.id}">✏️ Rinomina</button>` : ''}${puoTogliere(c) ? `<button class="btn piccolo rosso" data-elimina="${c.id}">🗑 Togli dall'elenco</button>` : ''}</div>` : ''}
       ${c.stato !== 'attivo' && c.creatore === io.utente && !ist ? '<p class="nota-dim" style="margin:4px 0 0">Lo vedi solo tu (e la regia della compagnia) finché non viene approvato: intanto puoi già prepararlo.</p>' : ''}
     </div>`;
   const loc = LS.get('copioneLocale');
@@ -59,6 +61,24 @@ export async function elenco(v) {
 
   v.onclick = async (e) => {
     const ap = e.target.closest('[data-apri]'); if (ap && !e.target.closest('button:not([data-apri])')) { LS.set('ultimoCopione', ap.dataset.apri); return apriCopione(ap.dataset.apri); }
+    const ren = e.target.closest('[data-rinomina]');
+    if (ren) {
+      const c = lista.find((x) => x.id === ren.dataset.rinomina);
+      const t = await chiediTesto('Nuovo nome del copione', c?.titolo || ''); if (!t || t === c?.titolo) return;
+      try { await A.store.modificaCopione(c.id, { titolo: t }); toast('Rinominato ✓'); } catch (er) { toast(er.message, true); } return elenco(v);
+    }
+    const el = e.target.closest('[data-elimina]');
+    if (el) {
+      const c = lista.find((x) => x.id === el.dataset.elimina);
+      if (!await conferma('Togli il copione dall\'elenco', `<p>«<b>${esc(c?.titolo || '')}</b>» sparisce dall'elenco per tutti (${c?.nMembri || 0} in compagnia).</p><p class="nota-dim">Il file resta nel repo dati con tutto lo storico: se serve, si recupera.</p>`, 'Togli dall\'elenco', 'rosso')) return;
+      try {
+        await A.store.modificaCopione(c.id, { elimina: true });
+        if (A.store.c === c.id) A.store.apri(null);
+        if (LS.get('ultimoCopione') === c.id) LS.del('ultimoCopione');
+        toast('Copione tolto dall\'elenco');
+      } catch (er) { toast(er.message, true); }
+      return elenco(v);
+    }
     const ok = e.target.closest('[data-approva]');
     if (ok) { try { await A.store.approvaCopione(ok.dataset.approva, true); toast('✔ Copione approvato: ora lo vede chi è invitato'); } catch (er) { toast(er.message, true); } return elenco(v); }
     const no = e.target.closest('[data-rifiuta]');

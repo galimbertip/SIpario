@@ -40,6 +40,8 @@ export function ruoloNelCopione(io, voce) {
 }
 // chi può invitare persone e cambiare i ruoli in un copione
 export const gestisceCopione = (io, voce) => ['admin', 'regia'].includes(ruoloNelCopione(io, voce));
+// chi può togliere un copione dall'elenco: admin e regia della compagnia sempre; chi l'ha creato finché è ancora in attesa di approvazione
+export const eliminaCopione = (io, voce) => !!io && !!voce && (istituzionale(ruoloGlobale(io.ruolo)) || (voce.creatore === io.utente && voce.stato !== 'attivo'));
 
 // visibilità di una nota, scelta quando la si scrive
 export const VISIBILITA = {

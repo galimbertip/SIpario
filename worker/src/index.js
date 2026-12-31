@@ -10,7 +10,7 @@
 // - le note "solo regia" / "solo io" non escono mai verso chi non le può vedere
 // - le operazioni sul copione sono applicate qui con lo stesso modello dell'app (js/model.js)
 
-import { applica, normalizza, nuovoCopione, ErroreOp, RUOLI, RUOLI_GLOBALI, RUOLI_COPIONE, ruoloGlobale, istituzionale, ruoloNelCopione, gestisceCopione, filtraPer, vedeNota } from '../../js/model.js';
+import { applica, normalizza, nuovoCopione, ErroreOp, RUOLI, RUOLI_GLOBALI, RUOLI_COPIONE, ruoloGlobale, istituzionale, ruoloNelCopione, gestisceCopione, eliminaCopione, filtraPer, vedeNota } from '../../js/model.js';
 import { VERSIONE } from '../../js/versione.js';
 
 const FIRMA = 'GPverse — Paolo Galimberti · Sipario';
@@ -120,7 +120,7 @@ async function leggiCopione(env, id, rif) {
 function voceVista(io, v) {
   const ruolo = ruoloNelCopione(io, v), gestisce = gestisceCopione(io, v);
   return { id: v.id, titolo: v.titolo, stato: v.stato, creatore: v.creatore, creato: v.creato, ruolo, pers: v.membri?.[io.utente]?.pers || [],
-    nMembri: Object.keys(v.membri || {}).length, gestisce, ...(gestisce ? { membri: v.membri || {} } : {}) };
+    nMembri: Object.keys(v.membri || {}).length, gestisce, eliminabile: eliminaCopione(io, v), ...(gestisce ? { membri: v.membri || {} } : {}) };
 }
 
 // ---------------------------------------------------------------- sessioni e utenti
@@ -296,7 +296,7 @@ const ROTTE = {
     const io = await chiSei(req, env);
     return cambiaIndice(env, io, c.elimina ? 'tolto un copione dall\'elenco' : 'rinominato un copione', (ind) => {
       const v = ind.copioni.find((x) => x.id === c.copione); if (!v) throw new Http(404, 'Copione non trovato');
-      if (c.elimina) { soloIstituzionale(io); ind.copioni = ind.copioni.filter((x) => x !== v); return { ok: true }; } // il file resta nel repo dati
+      if (c.elimina) { if (!eliminaCopione(io, v)) throw new Http(403, 'Un copione approvato lo toglie solo la regia della compagnia'); ind.copioni = ind.copioni.filter((x) => x !== v); return { ok: true }; } // il file resta nel repo dati
       if (!gestisceCopione(io, v)) throw new Http(403, 'Solo la regia di questo copione');
       if (c.titolo) v.titolo = pulisci(c.titolo, 120); return voceVista(io, v);
     });

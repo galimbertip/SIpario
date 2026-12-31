@@ -26,6 +26,7 @@ function ruoloNelCopione(io, voce) {
   return m && RUOLI_COPIONE.includes(m.ruolo) ? m.ruolo : null;
 }
 var gestisceCopione = (io, voce) => ["admin", "regia"].includes(ruoloNelCopione(io, voce));
+var eliminaCopione = (io, voce) => !!io && !!voce && (istituzionale(ruoloGlobale(io.ruolo)) || voce.creatore === io.utente && voce.stato !== "attivo");
 var VISIBILITA = {
   tutti: { nome: "Tutti", icona: "\u{1F465}", desc: "la vede tutta la compagnia di questo copione" },
   regia: { nome: "Solo regia", icona: "\u{1F3AC}", desc: "la vedono la regia e chi l'ha scritta" },
@@ -662,7 +663,7 @@ function applicaDentro(docIn, ops, ctx) {
 }
 
 // js/versione.js
-var VERSIONE = "V.0.3.0";
+var VERSIONE = "V.0.3.1";
 
 // worker/src/index.js
 var FIRMA = "GPverse \u2014 Paolo Galimberti \xB7 Sipario";
@@ -785,6 +786,7 @@ function voceVista(io, v) {
     pers: v.membri?.[io.utente]?.pers || [],
     nMembri: Object.keys(v.membri || {}).length,
     gestisce,
+    eliminabile: eliminaCopione(io, v),
     ...gestisce ? { membri: v.membri || {} } : {}
   };
 }
@@ -1022,7 +1024,7 @@ var ROTTE = {
       const v = ind.copioni.find((x) => x.id === c.copione);
       if (!v) throw new Http(404, "Copione non trovato");
       if (c.elimina) {
-        soloIstituzionale(io);
+        if (!eliminaCopione(io, v)) throw new Http(403, "Un copione approvato lo toglie solo la regia della compagnia");
         ind.copioni = ind.copioni.filter((x) => x !== v);
         return { ok: true };
       }

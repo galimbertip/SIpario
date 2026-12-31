@@ -3,11 +3,19 @@
 // A ogni rilascio aggiornare: VERSIONE, STORIA e CHANGELOG.md
 // All'avvio l'app confronta VERSIONE con l'ultima vista sul dispositivo e mostra le novità.
 
-export const VERSIONE = 'V.0.3.0';
+export const VERSIONE = 'V.0.3.1';
 export const NOME = 'Sipario';
 export const MARCHIO = 'GPverse';
 
 export const STORIA = [
+  {
+    versione: 'V.0.3.1', data: '2026-12-31', titolo: 'Togliere un copione sbagliato',
+    novita: [
+      'In «I miei copioni» ogni copione ha i pulsanti ✏️ Rinomina e 🗑 Togli dall\'elenco (con conferma)',
+      'Admin e regia della compagnia possono togliere qualunque copione; chi ha creato un copione lo può togliere da solo finché è ancora in attesa di approvazione',
+      'Il copione tolto sparisce dall\'elenco per tutti, ma resta salvato con il suo storico e si può recuperare',
+    ],
+  },
   {
     versione: 'V.0.3.0', data: '2026-12-31', titolo: '🪄 Formattazione automatica dei copioni',
     novita: [

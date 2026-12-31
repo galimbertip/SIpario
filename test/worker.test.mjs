@@ -105,6 +105,11 @@ assert.ok(leggi(nozze).note.some((n) => n.testo === 'solo mia 2'));
 [st, r] = await call('GET', '/api/copione?c=' + mono, null, lorenza); assert.equal(r.io.ruolo, 'regia');
 // la regia della compagnia può togliere un copione dall'elenco; un membro no
 [st, r] = await call('POST', '/api/copioni/modifica', { copione: mono, elimina: true }, lorenza); assert.equal(st, 403);
+// chi ha creato un copione ancora in attesa lo può togliere da solo (era sbagliato)
+[st, r] = await call('POST', '/api/copioni/nuovo', { titolo: 'Sbagliato' }, marco); const sbagl = r.id; assert.equal(r.eliminabile, true);
+[st, r] = await call('GET', '/api/copioni', null, lorenza); assert.equal(r.copioni.find((c) => c.id === mono).eliminabile, false, 'approvato: il creatore non lo toglie più');
+[st, r] = await call('POST', '/api/copioni/modifica', { copione: sbagl, elimina: true }, marco); assert.equal(st, 200);
+[st, r] = await call('GET', '/api/copioni', null, marco); assert.ok(!r.copioni.some((c) => c.id === sbagl));
 [st, r] = await call('POST', '/api/copioni/nuovo', { titolo: 'Da rifiutare' }, marco); const rifiu = r.id;
 [st, r] = await call('POST', '/api/copioni/approva', { copione: rifiu, si: false }, davide); assert.equal(r.rimosso, true);
 [st, r] = await call('GET', '/api/copioni', null, marco); assert.ok(!r.copioni.some((c) => c.id === rifiu));

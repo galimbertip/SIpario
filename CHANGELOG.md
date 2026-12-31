@@ -2,6 +2,11 @@
 
 Schema versioni: **V.major.minor.patch**. Le stesse note sono in `js/versione.js` e l'app le mostra all'avvio dopo un aggiornamento.
 
+## V.0.3.1 — 2026-12-31 — Togliere un copione sbagliato
+- «I miei copioni»: pulsanti ✏️ Rinomina (chi gestisce il copione) e 🗑 Togli dall'elenco su ogni copione, con conferma; se era il copione aperto, si chiude.
+- Nuova regola `eliminaCopione()` in `js/model.js`: istituzionali sempre, creatore solo finché il copione è `attesa`. Il Worker la usa (`POST /api/copioni/modifica` con `elimina`) e manda `eliminabile` nell'elenco. Il file resta nel repo dati.
+- Test nel worker per creatore/copione approvato.
+
 ## V.0.3.0 — 2026-12-31 — 🪄 Formattazione automatica dei copioni
 - Nuovo `js/analisi.js` (puro, testato in Node): da righe di testo o paragrafi di Word a copione nel formato GPverse (`.gpc`), poi `leggiGpc`. Riconosce marcatori GPverse, titoli di Word (il livello di atti e quadri si deduce dalle parole «ATTO…»/«QUADRO…/SCENA…»; il primo titolo è il titolo del copione), «Personaggi (ed interpreti)» con «NOME - interprete», alias «(come …)» e «(coro)», «Adattamento e regia: …», «di Autore», battute «RUOLO:» / «RUOLO.» / «RUOLO —» / RUOLO in grassetto (+ tab o due punti) / nome da solo sulla riga / «Ruolo:», azioni tra parentesi anche dopo il nome, paragrafi in corsivo o tra parentesi = indicazioni, prima indicazione dopo un titolo = descrizione, barrato = taglio, «(Chi c'è in scena: …)».
 - I dubbi diventano **domande** (`domande[]`), mai decisioni: etichetta che compare una volta, stesso personaggio scritto in modi diversi o con un refuso (solo se uno dei due è raro), personaggio che parla ma non è nell'elenco, alias dell'elenco (stesso personaggio o due con lo stesso interprete), riga senza nome dopo un'indicazione o un titolo, riga che sembra un'indicazione dentro una battuta, titolo dubbio, SCENE e QUADRI insieme. Finché c'è una domanda aperta le righe dubbie restano fuori e l'import non parte. Risposte per id o per gruppo (`gruppo:…`).

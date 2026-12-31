@@ -226,7 +226,7 @@ export function altro(v) {
     <div class="scheda"><h2>👤 ${esc(io?.nome || '')}</h2><p class="nota-dim">In questo copione: <b>${esc(RUOLI[A.ruolo]?.nome)}</b> — ${esc(RUOLI[A.ruolo]?.desc)}${A.store.tipo === 'locale' ? ' · modalità locale' : ` · in compagnia: <b>${esc(RUOLI_GLOBALI[io?.ruoloGlobale]?.nome || '')}</b>`}</p>
       <div class="riga">${A.store.tipo === 'remoto' ? '<button class="btn oro" id="cambiaC">📚 I miei copioni</button><button class="btn" id="esci">Esci da questo dispositivo</button>' : '<button class="btn" id="nomeLoc">Il mio nome</button>'}<button class="btn" id="mieiP">★ I miei personaggi</button></div></div>
     ${A.store.tipo === 'remoto' && A.regia ? `<div class="scheda" id="compagnia"><h2>👥 Compagnia di questo copione</h2><p class="nota-dim">Carico…</p></div>
-      <div class="scheda"><h2>📚 Questo copione</h2><div class="riga"><button class="btn" id="rinC">✏️ Nome nell'elenco</button>${A.istituzionale ? '<button class="btn rosso" id="eliC">Togli dall\'elenco</button>' : ''}</div></div>` : ''}
+      <div class="scheda"><h2>📚 Questo copione</h2><div class="riga"><button class="btn" id="rinC">✏️ Nome nell'elenco</button>${A.istituzionale || (A.store.cio?.stato !== 'attivo' && A.store.cio?.ruolo === 'regia') ? '<button class="btn rosso" id="eliC">Togli dall\'elenco</button>' : ''}</div></div>` : ''}
 
     ${vediCome}
     <div class="scheda"><h2>🎟 Produzione</h2>
